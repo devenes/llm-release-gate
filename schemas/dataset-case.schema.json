@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/devenes/llm-release-gate/schemas/dataset-case.schema.json",
+  "title": "Dataset JSONL Test Case v1",
+  "type": "object",
+  "required": ["id", "input", "assertions"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "required": { "type": "boolean" },
+    "input": {
+      "type": "object",
+      "required": ["messages"],
+      "properties": {
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["role", "content"],
+            "properties": {
+              "role": { "type": "string", "enum": ["system", "user", "assistant", "developer"] },
+              "content": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "type": {
+            "type": "string",
+            "enum": [
+              "exact-match",
+              "contains",
+              "required-content",
+              "not-contains",
+              "forbidden-content",
+              "json-valid",
+              "json-schema"
+            ]
+          },
+          "required": { "type": "boolean" },
+          "config": { "type": "object" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "metadata": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

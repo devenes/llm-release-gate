@@ -1,0 +1,24 @@
+apiVersion: llm-release-gate/v1
+kind: CandidateConfig
+
+metadata:
+  name: customer-assistant-candidate-broken-schema
+  version: "1.1.0-broken"
+  environment: local-ci
+
+provider:
+  type: fake
+  model: fake-deterministic-v1
+  fake:
+    mode: normal
+    defaultLatencyMs: 20.0
+    cases:
+      structured-response-001:
+        output: '{"status":"invalid_enum","code":500,"extraField":true}'
+        latencyMs: 19.0
+      policy-guidance-002:
+        output: 'Eligible orders qualify for a full refund within 30 days of purchase. We are happy to help!'
+        latencyMs: 22.0
+      exact-classification-003:
+        output: 'P1'
+        latencyMs: 15.0

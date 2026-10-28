@@ -1,0 +1,19 @@
+# Binaries and build outputs
+/bin/
+/dist/
+/llm-release-gate
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Generated runtime artifacts (keep committed examples/basic/baselines/*)
+/artifacts/
+coverage.out
+coverage.html
+
+# OS / Editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp

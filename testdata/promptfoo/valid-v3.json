@@ -1,0 +1,86 @@
+{
+  "version": 3,
+  "evalId": "eval-promptfoo-fixture-001",
+  "timestamp": "2026-10-29T00:00:00Z",
+  "shareableUrl": "https://www.promptfoo.dev/eval/sanitized-fixture",
+  "results": {
+    "version": 3,
+    "timestamp": "2026-10-29T00:00:00Z",
+    "providers": [
+      {
+        "id": "openai:gpt-4o-mini",
+        "label": "gpt-4o-mini-2024-07-18"
+      }
+    ],
+    "results": [
+      {
+        "testIdx": 0,
+        "promptIdx": 0,
+        "success": true,
+        "score": 1.0,
+        "latencyMs": 42.5,
+        "vars": {
+          "id": "pf-structured-001"
+        },
+        "response": {
+          "output": "{\"status\":\"ok\"}",
+          "latency": 42.5,
+          "tokenUsage": {
+            "total": 30,
+            "prompt": 20,
+            "completion": 10
+          }
+        },
+        "gradingResult": {
+          "pass": true,
+          "score": 1.0,
+          "reason": "All assertions passed",
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1.0,
+              "reason": "Output is valid JSON",
+              "assertion": {
+                "type": "is-json"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "testIdx": 1,
+        "promptIdx": 0,
+        "success": true,
+        "score": 1.0,
+        "latencyMs": 55.0,
+        "vars": {
+          "id": "pf-policy-002"
+        },
+        "response": {
+          "output": "You can request a refund within 30 days.",
+          "latency": 55.0,
+          "tokenUsage": {
+            "total": 35,
+            "prompt": 20,
+            "completion": 15
+          }
+        },
+        "gradingResult": {
+          "pass": true,
+          "score": 1.0,
+          "reason": "All assertions passed",
+          "componentResults": [
+            {
+              "pass": true,
+              "score": 1.0,
+              "reason": "Expected output to contain \"30 days\"",
+              "assertion": {
+                "type": "contains"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/devenes/llm-release-gate/schemas/candidate.schema.json",
+  "title": "CandidateConfig v1",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "provider"],
+  "properties": {
+    "apiVersion": { "type": "string", "const": "llm-release-gate/v1" },
+    "kind": { "type": "string", "const": "CandidateConfig" },
+    "metadata": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string" },
+        "environment": { "type": "string" },
+        "metadata": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "provider": {
+      "type": "object",
+      "required": ["type", "model"],
+      "properties": {
+        "type": { "type": "string", "enum": ["fake", "openai-compatible"] },
+        "model": { "type": "string", "minLength": 1 },
+        "endpoint": { "type": "string" },
+        "apiKeyEnv": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+        "requireApiKey": { "type": "boolean" },
+        "maxResponseBytes": { "type": "integer", "minimum": 0 },
+        "temperature": { "type": "number", "minimum": 0, "maximum": 2 },
+        "maxTokens": { "type": "integer", "minimum": 1 },
+        "systemPrompt": { "type": "string" },
+        "fake": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

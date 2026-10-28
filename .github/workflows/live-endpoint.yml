@@ -1,0 +1,50 @@
+name: Live Endpoint Integration (Manual Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite_path:
+        description: "Path to evaluation suite YAML"
+        required: true
+        default: "examples/basic/suite.yaml"
+      candidate_path:
+        description: "Path to OpenAI-compatible candidate YAML"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  live-eval:
+    name: Manual Live Model Evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: true
+
+      - name: Build CLI binary
+        run: make build
+
+      - name: Run live evaluation
+        env:
+          LLM_RELEASE_GATE_API_KEY: ${{ secrets.LLM_RELEASE_GATE_API_KEY }}
+        run: |
+          ./bin/llm-release-gate run \
+            --suite "${{ inputs.suite_path }}" \
+            --candidate "${{ inputs.candidate_path }}" \
+            --output artifacts/live-evaluation
+
+      - name: Upload live evaluation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-evaluation-reports
+          path: artifacts/live-evaluation/**
+          retention-days: 7

@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Test, Validate & Gate Scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: true
+
+      - name: Check formatting (gofmt)
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files detected:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Build CLI binary
+        run: make build
+
+      - name: Run unit, HTTP integration, and E2E tests with race detector
+        run: go test -v -race -coverprofile=coverage.out ./...
+
+      - name: Validate sample suite, candidate, dataset, and baseline
+        run: |
+          ./bin/llm-release-gate validate \
+            --suite examples/basic/suite.yaml \
+            --candidate examples/basic/candidate.yaml \
+            --baseline examples/basic/baselines/approved.json
+
+      - name: Exercise deterministic CLI release-gate scenarios
+        run: |
+          mkdir -p artifacts/ci-scenarios
+
+          # 1. PASS scenario (expect exit 0)
+          ./bin/llm-release-gate run \
+            --suite examples/basic/suite.yaml \
+            --candidate examples/basic/candidate.yaml \
+            --baseline examples/basic/baselines/approved.json \
+            --output artifacts/ci-scenarios/pass
+
+          # 2. FAIL scenario (expect exit 1)
+          set +e
+          ./bin/llm-release-gate run \
+            --suite examples/basic/suite.yaml \
+            --candidate examples/basic/candidate-fail.yaml \
+            --output artifacts/ci-scenarios/fail
+          fail_code=$?
+          set -e
+          if [ "$fail_code" -ne 1 ]; then
+            echo "Expected exit code 1 for FAIL scenario, got $fail_code"
+            exit 1
+          fi
+
+          # 3. BLOCKED scenario (expect exit 3)
+          set +e
+          ./bin/llm-release-gate run \
+            --suite examples/basic/suite.yaml \
+            --candidate examples/basic/candidate-blocked.yaml \
+            --output artifacts/ci-scenarios/blocked
+          blocked_code=$?
+          set -e
+          if [ "$blocked_code" -ne 3 ]; then
+            echo "Expected exit code 3 for BLOCKED scenario, got $blocked_code"
+            exit 1
+          fi
+
+          # 4. REGRESSION scenario (expect exit 1)
+          set +e
+          ./bin/llm-release-gate run \
+            --suite examples/basic/suite.yaml \
+            --candidate examples/basic/candidate-regression.yaml \
+            --baseline examples/basic/baselines/approved.json \
+            --output artifacts/ci-scenarios/regression
+          reg_code=$?
+          set -e
+          if [ "$reg_code" -ne 1 ]; then
+            echo "Expected exit code 1 for REGRESSION scenario, got $reg_code"
+            exit 1
+          fi
+
+          # 5. COMPARE scenario (expect exit 0)
+          ./bin/llm-release-gate compare \
+            --baseline examples/basic/baselines/approved.json \
+            --candidate artifacts/ci-scenarios/pass/report.json \
+            --suite examples/basic/suite.yaml \
+            --output artifacts/ci-scenarios/compare
+
+          # 6. INGEST Promptfoo v3 scenario (expect exit 0)
+          ./bin/llm-release-gate ingest \
+            --source promptfoo \
+            --input testdata/promptfoo/valid-v3.json \
+            --output artifacts/ci-scenarios/promptfoo
+
+      - name: Upload generated evaluation reports as CI artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-gate-ci-reports
+          path: |
+            artifacts/ci-scenarios/**
+            coverage.out
+          retention-days: 7

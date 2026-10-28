@@ -1,0 +1,24 @@
+apiVersion: llm-release-gate/v1
+kind: CandidateConfig
+
+metadata:
+  name: customer-assistant-candidate-blocked
+  version: "1.1.0-blocked"
+  environment: local-ci
+
+provider:
+  type: fake
+  model: fake-deterministic-v1
+  fake:
+    mode: normal
+    defaultLatencyMs: 20.0
+    cases:
+      structured-response-001:
+        output: '{"status":"ok","code":200}'
+        latencyMs: 18.0
+      policy-guidance-002:
+        errorCategory: timeout
+        errorMessage: "upstream model endpoint timed out after 15s"
+      exact-classification-003:
+        output: 'P1'
+        latencyMs: 14.0

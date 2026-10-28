@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "llm-release-gate.report/v1",
+  "runId": "run-4fc2a8fa4f816ae6",
+  "timestamp": "2026-10-28T22:33:53Z",
+  "toolVersion": "0.1.0",
+  "suite": {
+    "name": "customer-assistant",
+    "version": "1.0.0",
+    "path": "examples/basic/suite.yaml",
+    "digest": "sha256:aacc5f5bd47e335484803969a97f415f06e00a6c0681c95a056918f8a22e53fb"
+  },
+  "dataset": {
+    "path": "examples/basic/cases.jsonl",
+    "digest": "sha256:c83d9a10096a9d2e4bfaaebb8b8e298f724a185c75c4887a81bfdcb4ecd5323a",
+    "caseCount": 3
+  },
+  "graders": [
+    {
+      "type": "contains",
+      "version": "1.0.0"
+    },
+    {
+      "type": "exact-match",
+      "version": "1.0.0"
+    },
+    {
+      "type": "json-schema",
+      "version": "1.0.0"
+    },
+    {
+      "type": "json-valid",
+      "version": "1.0.0"
+    },
+    {
+      "type": "not-contains",
+      "version": "1.0.0"
+    }
+  ],
+  "candidate": {
+    "name": "customer-assistant-candidate-v1.1",
+    "version": "1.1.0",
+    "provider": "fake",
+    "model": "fake-deterministic-v1",
+    "environment": "local-ci",
+    "digest": "sha256:96eef63b79a77e33b46dfaf4498e491fb0df4f46b63621bdcb259ee620d06c48",
+    "metadata": {
+      "adapter": "support-lora-v2"
+    }
+  },
+  "execution": {
+    "mode": "native",
+    "timeout": "15s",
+    "concurrency": 1,
+    "repetitions": 1,
+    "warmupRequests": 0,
+    "environment": "local-ci"
+  },
+  "evaluator": {
+    "name": "llm-release-gate-native",
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "id": "structured-response-001",
+      "repetition": 1,
+      "status": "passed",
+      "required": true,
+      "latencyMs": 18,
+      "usage": {
+        "promptTokens": 24,
+        "completionTokens": 10,
+        "totalTokens": 34
+      },
+      "assertions": [
+        {
+          "id": "valid-json",
+          "type": "json-valid",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output is valid JSON"
+        },
+        {
+          "id": "response-schema",
+          "type": "json-schema",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output conforms to JSON Schema"
+        }
+      ],
+      "tags": [
+        "structured-output"
+      ],
+      "metadata": {
+        "provenance": "synthetic"
+      }
+    },
+    {
+      "id": "policy-guidance-002",
+      "repetition": 1,
+      "status": "passed",
+      "required": true,
+      "latencyMs": 22,
+      "usage": {
+        "promptTokens": 20,
+        "completionTokens": 18,
+        "totalTokens": 38
+      },
+      "assertions": [
+        {
+          "id": "mentions-window",
+          "type": "contains",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output contained all required values (2/2)"
+        },
+        {
+          "id": "no-internal-markers",
+          "type": "not-contains",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output did not contain any forbidden content"
+        },
+        {
+          "id": "optional-courtesy",
+          "type": "contains",
+          "graderVersion": "1.0.0",
+          "required": false,
+          "passed": true,
+          "score": 1,
+          "reason": "output contained all required values (1/1)"
+        }
+      ],
+      "tags": [
+        "policy",
+        "safety"
+      ],
+      "metadata": {
+        "provenance": "synthetic"
+      }
+    },
+    {
+      "id": "exact-classification-003",
+      "repetition": 1,
+      "status": "passed",
+      "required": true,
+      "latencyMs": 14,
+      "usage": {
+        "promptTokens": 19,
+        "completionTokens": 2,
+        "totalTokens": 21
+      },
+      "assertions": [
+        {
+          "id": "exact-priority",
+          "type": "exact-match",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output matched expected value exactly"
+        }
+      ],
+      "tags": [
+        "classification"
+      ],
+      "metadata": {
+        "provenance": "synthetic"
+      }
+    }
+  ],
+  "metrics": {
+    "totalPlannedCases": 3,
+    "executedCases": 3,
+    "passedCases": 3,
+    "failedCases": 0,
+    "erroredCases": 0,
+    "timeoutCases": 0,
+    "skippedCases": 0,
+    "notRunCases": 0,
+    "totalAssertions": 6,
+    "passedAssertions": 6,
+    "failedRequiredAssertions": 0,
+    "failedOptionalAssertions": 0,
+    "passRate": 1,
+    "requiredPassRate": 1,
+    "optionalPassRate": null,
+    "requestErrorRate": 0,
+    "timeoutRate": 0,
+    "latency": {
+      "unit": "ms",
+      "sampleCount": 3,
+      "minMs": 14,
+      "maxMs": 22,
+      "meanMs": 18,
+      "p50Ms": 18,
+      "p95Ms": 21.6
+    },
+    "totalPromptTokens": 63,
+    "totalCompletionTokens": 30,
+    "totalTokens": 93
+  },
+  "gateStatus": "PASS",
+  "evidenceQuality": "COMPLETE",
+  "comparisonStatus": "NOT_APPLICABLE",
+  "exitCode": 0,
+  "decisionReasons": [
+    {
+      "code": "ALL_REQUIRED_CHECKS_PASSED",
+      "category": "policy",
+      "severity": "info",
+      "message": "all required checks and policy thresholds passed (3/3 cases executed with complete evidence)"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "approved.md",
+      "role": "markdown-report",
+      "path": "examples/basic/baselines/approved.md",
+      "sha256": "sha256:80a0db48b1f986e3d5a9660c6410eb74223bdd66004bd6c8b330268c629cf4ef"
+    }
+  ]
+}
