@@ -48,3 +48,37 @@ flowchart LR
 ### Evidence & Report Generators (`internal/evidence`, `internal/report/json`, `internal/report/markdown`)
 - **Responsibilities:** Validates the `result.Report` contract invariants (`Report.Validate()`), checks that no secret patterns appear in rendered outputs, writes `report.json` and `report.md`, and records the SHA-256 content digest of generated artifacts.
 - **Explicit Non-Responsibilities:** The Markdown renderer strictly formats the existing `result.Report` fields and never independently recalculates or contradicts the gate status.
+
+---
+
+## 3. Repository & Package Layout
+
+```text
+cmd/
+  llm-release-gate/       # CLI entrypoint (signal handling & exit code propagation)
+internal/
+  cli/                    # Command flags, execution flow, and 10-scenario E2E suite
+  config/                 # Strict YAML suite & candidate validation, SHA-256 digests, secret redaction
+  dataset/                # JSONL dataset loader and pre-flight grader/schema validation
+  provider/               # Normalized Provider interface (Request / Response / ExecutionError)
+    fake/                 # Deterministic offline provider for testing & CI verification
+    openaicompat/         # OpenAI-compatible HTTP chat-completions adapter
+  evaluator/
+    native/               # Native deterministic evaluation runner (warmups, repetitions, grading)
+    promptfoo/            # Promptfoo v3 JSON ingestion and normalization adapter
+  grader/                 # Deterministic graders and Draft 2020-12 / Draft-07 JSON Schema validator
+  result/                 # Versioned report contract (llm-release-gate.report/v1) and exit code mapping
+  evaluation/             # Orchestration connecting provider, grader, metrics, baseline, and policy
+  metrics/                # Observation aggregation and percentile calculation (min, max, mean, p50, p95)
+  baseline/               # Baseline comparability verification and delta calculation
+  policy/                 # Release policy evaluation state machine
+  evidence/               # Artifact bundle management and SHA-256 checksums
+  report/
+    json/                 # Validated JSON report renderer
+    markdown/             # Human-readable Markdown report renderer
+schemas/                  # JSON Schema definitions for reports, suites, candidates, and datasets
+examples/basic/           # Working sample suite, dataset, candidates, and approved baseline
+testdata/promptfoo/       # Sanitized Promptfoo v3 and unsupported v2 test fixtures
+docs/                     # Architecture, configuration, methodology, security, and CI documentation
+.github/workflows/        # Offline CI workflow and manual live-endpoint workflow
+```

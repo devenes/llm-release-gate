@@ -1,47 +1,98 @@
-# LLM Release Gate
+<div align="center">
 
-**LLM Release Gate** is a Go-native, evaluator-independent release qualification CLI and deterministic evaluation layer for LLM prompts, model upgrades, LoRA adapters, and AI application configurations.
+# 🛡️ LLM Release Gate
 
-Its central operational question is:
+**Go-Native, Evaluator-Independent Release Qualification & Policy Gate for AI Workloads**
 
-> **Does the available evaluation evidence justify allowing this candidate version to proceed to release?**
+[![CI](https://github.com/devenes/llm-release-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/devenes/llm-release-gate/actions/workflows/ci.yml)
+[![Go Version](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Report Schema](https://img.shields.io/badge/Schema-llm--release--gate.report%2Fv1-6f42c1)](schemas/report.schema.json)
+[![Config API](https://img.shields.io/badge/API-llm--release--gate%2Fv1-0969da)](schemas/suite.schema.json)
+[![Offline CI Ready](https://img.shields.io/badge/CI-Zero--Cloud%20Deterministic-2ea44f)](docs/ci-integration.md)
 
----
+[**Why LLM Release Gate?**](#-why-llm-release-gate) •
+[**How It Works**](#-how-it-works) •
+[**Quick Start**](#-quick-start) •
+[**Exit Code Contract**](#-release-decision--exit-code-contract) •
+[**Configuration**](#-configuration-at-a-glance) •
+[**Documentation**](#-documentation-hub)
 
-## Why LLM Release Gate?
-
-Established evaluation tools (such as Promptfoo, DeepEval, and EleutherAI `lm-evaluation-harness`) focus on running prompts or academic benchmarks. **LLM Release Gate** focuses on the **release qualification boundary** in CI/CD pipelines:
-
-- **Versioned Result Contract (`llm-release-gate.report/v1`):** Machine-readable JSON and human-readable Markdown generated from a single validated decision struct.
-- **Explicit Evidence Completeness (`COMPLETE` vs `LIMITED`):** Missing, skipped, or errored required model requests can never silently become `PASS`.
-- **Strict Baseline Comparability:** Verifies suite identity, SHA-256 dataset digest, grader compatibility, sample counts, and execution profile comparability before calculating regression deltas.
-- **Null-Safe Metric Semantics:** Unavailable metrics are serialized as `null` (`N/A (unavailable)` in Markdown), never substituted with numeric `0`.
-- **Deterministic Offline Engine + External Ingestion:** Runs deterministic evaluations locally (`fake` provider or `openai-compatible` HTTP chat-completions endpoint) and normalizes external Promptfoo `v3` outputs (`ingest --source promptfoo`).
-- **Predictable Process Exit Codes (`0`..`4`):** Separates passed gates (`0`), quality/policy failures (`1`), invalid configurations (`2`), blocked/incomplete evidence (`3`), and unexpected internal errors (`4`).
-
----
-
-## Process Exit Code Contract
-
-| Exit Code | Gate Status | Meaning |
-|---:|---|---|
-| `0` | `PASS` | All required assertions, policy thresholds, and baseline regression checks passed with `COMPLETE` evidence. |
-| `1` | `FAIL` | One or more required assertions, quality/latency thresholds, or regression rules failed. |
-| `2` | _(N/A)_ | Invalid CLI arguments, YAML/JSONL configuration, JSON Schema definition, or unsupported external input schema. Validated before any model call. |
-| `3` | `BLOCKED` / `NOT_RUN` | Required evidence is incomplete (`LIMITED`), minimum sample count was not met, baseline is `NOT_COMPARABLE`, or evaluation was not executed. |
-| `4` | _(Internal)_ | Unexpected internal or filesystem artifact error. |
+</div>
 
 ---
 
-## Quick Start
+> [!IMPORTANT]
+> **Central Operational Question:**
+> *Does the available evaluation evidence justify allowing this candidate model, prompt, LoRA adapter, or AI application configuration to proceed to release?*
 
-### 1. Build
+**LLM Release Gate** is a single-binary Go CLI that sits at the **CI/CD release qualification boundary**. Rather than replacing comprehensive evaluation frameworks like Promptfoo, DeepEval, or EleutherAI `lm-evaluation-harness`, it provides a strict, deterministic **release-policy, baseline-comparability, and evidence-completeness layer**—coupled with a lightweight local evaluation engine for zero-credential CI verification.
+
+---
+
+## ✨ Why LLM Release Gate?
+
+Most LLM evaluation tools focus on executing prompts or computing benchmark scores. In production CI/CD pipelines, platform teams face a different set of release-engineering problems:
+
+| Release Engineering Challenge | General Evaluation Frameworks | 🛡️ LLM Release Gate |
+|---|---|---|
+| **Incomplete or Errored Runs** | Often conflated with test failures (`exit 1`) or silently omitted from averages | Explicitly separates **`BLOCKED` / `NOT_RUN` (`exit 3`)** from **`FAIL` (`exit 1`)**; `LIMITED` evidence can never pass |
+| **Baseline Drift & Incomparability** | Rarely verify if two reports used the exact same dataset bytes or execution profile | Verifies **SHA-256 dataset digests**, suite versions, grader versions, and execution profiles before computing deltas |
+| **Performance Attribution** | Compare raw latencies even when environments or routing differ | Separates **`QualityComparable`** from **`PerformanceComparable`**; blocks false latency attribution across environments |
+| **Missing Measurements** | Frequently default missing metrics or latencies to `0.0` | Preserves **`null` (`N/A (unavailable)`)** for unmeasured metrics; never fabricates token counts or percentiles |
+| **Configuration Errors** | Often discovered mid-run after spending API tokens | Strict pre-flight validation (`KnownFields`, JSON Schema validation) fails fast with **`exit 2`** before any model call |
+| **CI Runtime Footprint** | Require Python/Node.js toolchains or SaaS logins | **Single static Go binary**, zero cloud dependencies, deterministic `fake` provider + `openai-compatible` HTTP adapter |
+
+---
+
+## 🔄 How It Works
+
+```mermaid
+flowchart LR
+    subgraph Inputs["1. Inputs & Provenance"]
+        S["Suite YAML<br/>(llm-release-gate/v1)"]
+        D["Dataset JSONL<br/>(SHA-256 Digest)"]
+        C["Candidate YAML<br/>(fake | openai-compatible)"]
+        PF["External Results<br/>(Promptfoo v3 JSON)"]
+    end
+
+    subgraph Engine["2. Evaluation & Normalization"]
+        VAL["Pre-Flight Validator<br/>(Exit 2 on Invalid)"]
+        NAT["Native Runner &<br/>Deterministic Graders"]
+        ING["Promptfoo v3<br/>Ingestion Adapter"]
+    end
+
+    subgraph Qualification["3. Release Qualification Layer"]
+        MET["Metrics Aggregator<br/>(Null-Safe, p50/p95)"]
+        BASE["Baseline Comparator<br/>(Quality vs Perf)"]
+        POL["Release Policy<br/>State Machine"]
+    end
+
+    subgraph Outputs["4. Deterministic Outputs"]
+        DEC["Gate Decision<br/>PASS (0) | FAIL (1) | BLOCKED (3)"]
+        REP["Dual Artifacts<br/>report.json + report.md"]
+    end
+
+    S & D & C --> VAL --> NAT --> MET
+    PF --> ING --> MET
+    MET --> BASE --> POL
+    POL --> DEC & REP
+```
+
+---
+
+## 🚀 Quick Start
+
+### 1. Build the CLI
 
 ```bash
 make build
+./bin/llm-release-gate version
+# llm-release-gate version 0.1.0 (schema llm-release-gate.report/v1)
 ```
 
-### 2. Validate a Suite, Dataset, Candidate, and Baseline
+### 2. Validate Configuration, Dataset, Graders & Baseline (Pre-Flight)
+
+Validates YAML/JSONL syntax, rejects unknown fields, checks for duplicate case IDs, verifies JSON Schema definitions, and checks credential hygiene without calling any model endpoint:
 
 ```bash
 ./bin/llm-release-gate validate \
@@ -50,27 +101,55 @@ make build
   --baseline examples/basic/baselines/approved.json
 ```
 
-### 3. Run an Evaluation Gate (with Optional Baseline Comparison)
+```text
+VALID: suite="customer-assistant" version="1.0.0" (sha256:aacc5f5b...) dataset="examples/basic/cases.jsonl" (3 cases, sha256:c83d9a10...)
+```
 
-```bash
+### 3. Run the Release Gate
+
+````bash
+# ✅ PASS Scenario (Exit Code 0)
 ./bin/llm-release-gate run \
   --suite examples/basic/suite.yaml \
   --candidate examples/basic/candidate.yaml \
   --baseline examples/basic/baselines/approved.json \
-  --output artifacts/evaluation/
-```
+  --output artifacts/pass/
+# GATE_STATUS=PASS EVIDENCE=COMPLETE COMPARISON=COMPARABLE EXIT_CODE=0
 
-### 4. Compare Existing Baseline and Candidate Reports Offline
+# ❌ FAIL Scenario — Required JSON Schema Violation (Exit Code 1)
+./bin/llm-release-gate run \
+  --suite examples/basic/suite.yaml \
+  --candidate examples/basic/candidate-fail.yaml \
+  --output artifacts/fail/
+# GATE_STATUS=FAIL EVIDENCE=COMPLETE COMPARISON=NOT_APPLICABLE EXIT_CODE=1
+
+# 🚧 BLOCKED Scenario — Upstream Model Timeout / Incomplete Evidence (Exit Code 3)
+./bin/llm-release-gate run \
+  --suite examples/basic/suite.yaml \
+  --candidate examples/basic/candidate-blocked.yaml \
+  --output artifacts/blocked/
+# GATE_STATUS=BLOCKED EVIDENCE=LIMITED COMPARISON=NOT_APPLICABLE EXIT_CODE=3
+
+# 📉 REGRESSION Scenario — Latency p95 Exceeds Baseline Limit (Exit Code 1)
+./bin/llm-release-gate run \
+  --suite examples/basic/suite.yaml \
+  --candidate examples/basic/candidate-regression.yaml \
+  --baseline examples/basic/baselines/approved.json \
+  --output artifacts/regression/
+# GATE_STATUS=FAIL EVIDENCE=COMPLETE COMPARISON=COMPARABLE EXIT_CODE=1
+````
+
+### 4. Compare Existing Reports Offline (Zero Model Calls)
 
 ```bash
 ./bin/llm-release-gate compare \
   --baseline examples/basic/baselines/approved.json \
-  --candidate artifacts/evaluation/report.json \
+  --candidate artifacts/pass/report.json \
   --suite examples/basic/suite.yaml \
   --output artifacts/comparison/
 ```
 
-### 5. Ingest External Promptfoo (`v3`) Results
+### 5. Ingest External Promptfoo (`v3`) Evaluation Results
 
 ```bash
 ./bin/llm-release-gate ingest \
@@ -79,47 +158,181 @@ make build
   --output artifacts/promptfoo-normalized/
 ```
 
+<details>
+<summary>📄 <strong>Click to preview a generated Markdown Release Report (<code>report.md</code>)</strong></summary>
+
+```markdown
+# LLM Release Gate Report
+
+| Field | Value |
+|---|---|
+| **Gate Status** | `PASS` |
+| **Evidence Quality** | `COMPLETE` |
+| **Comparison Status** | `COMPARABLE` |
+| **Process Exit Code** | `0` |
+| **Schema Version** | `llm-release-gate.report/v1` |
+| **Tool Version** | `0.1.0` |
+
+## Identities & Provenance
+
+- **Suite:** `customer-assistant` (version `1.0.0`, digest `sha256:aacc5f5bd47e335484803969a97f415f06e00a6c0681c95a056918f8a22e53fb`)
+- **Dataset:** `3` cases (digest `sha256:c83d9a10096a9d2e4bfaaebb8b8e298f724a185c75c4887a81bfdcb4ecd5323a`)
+- **Candidate:** `customer-assistant-candidate-v1.1` (provider `fake`, model `fake-deterministic-v1`)
+- **Baseline:** `customer-assistant-candidate-v1.1` (provider `fake`, model `fake-deterministic-v1`)
+
+## Decision Reasons
+
+- **[INFO / policy] `ALL_REQUIRED_CHECKS_PASSED`:** all required checks and policy thresholds passed (3/3 cases executed with complete evidence)
+
+## Aggregate Metrics
+
+| Metric | Value |
+|---|---|
+| Planned / Executed / Passed Cases | `3` / `3` / `3` |
+| Pass Rate | `1.0000` (`100.00%`) |
+| Request Error Rate | `0.0000` (`0.00%`) |
+| Latency Mean / p50 / p95 (ms) | `18.00 ms` / `18.00 ms` / `21.60 ms` |
+```
+
+</details>
+
 ---
 
-## Repository Layout
+## 🚦 Release Decision & Exit Code Contract
 
-```text
-cmd/
-  llm-release-gate/       # CLI entrypoint
-internal/
-  cli/                    # Command parsing, execution flow, and E2E tests
-  config/                 # YAML suite & candidate validation, SHA-256 digests, secret redaction
-  dataset/                # JSONL dataset loader and pre-flight grader/schema validation
-  provider/               # Provider interface
-    fake/                 # Deterministic offline provider for testing
-    openaicompat/         # OpenAI-compatible HTTP chat-completions adapter
-  evaluator/
-    native/               # Native deterministic evaluation runner
-    promptfoo/            # Promptfoo v3 JSON ingestion and normalization adapter
-  grader/                 # Deterministic graders and JSON Schema validator
-  result/                 # Versioned report contract, statuses, and exit code mapping
-  evaluation/             # Orchestration connecting provider, grader, metrics, baseline, and policy
-  metrics/                # Observation aggregation and percentile calculation
-  baseline/               # Baseline comparability verification and delta calculation
-  policy/                 # Release policy evaluation engine
-  evidence/               # Artifact bundle management and SHA-256 checksums
-  report/
-    json/                 # Validated JSON report renderer
-    markdown/             # Markdown report renderer
-schemas/                  # JSON Schema definitions for reports, suites, candidates, and datasets
-examples/basic/           # Working sample suite, dataset, candidates, and approved baseline
-testdata/promptfoo/       # Sanitized Promptfoo v3 and unsupported v2 test fixtures
-docs/                     # Architecture, configuration, methodology, security, and CI documentation
+LLM Release Gate keeps **`gateStatus`**, **`evidenceQuality`**, **`comparisonStatus`**, and **`exitCode`** orthogonal and deterministic:
+
+| Exit Code | Gate Status | Evidence Quality | Meaning & CI Action |
+|:---:|:---:|:---:|---|
+| **`0`** | `PASS` | `COMPLETE` | **Allow Release:** All required assertions, policy thresholds, and comparable baseline checks succeeded with complete evidence. |
+| **`1`** | `FAIL` | `COMPLETE` / `LIMITED` | **Reject Release:** A required assertion failed, a quality/latency threshold was breached, or a baseline regression rule failed. |
+| **`2`** | _(N/A)_ | _(N/A)_ | **Fail Fast (Invalid Input):** Invalid CLI flags, unknown YAML/JSONL fields, duplicate case IDs, invalid JSON Schema, or unsupported external format. |
+| **`3`** | `BLOCKED` / `NOT_RUN` | `LIMITED` | **Hold Release (Incomplete Evidence):** Required model calls failed/timed out, `minSamples` was not met, baseline is `NOT_COMPARABLE`, or suite was not run. |
+| **`4`** | _(Internal)_ | _(N/A)_ | **Alert Platform Team:** Unexpected internal or filesystem error while writing evidence artifacts. |
+
+> [!WARNING]
+> **Strict Completeness Guarantee:** A `LIMITED` evidence result can **never** receive `GateStatus: PASS` or exit code `0`.
+
+---
+
+## 🧩 Built-In Deterministic Graders
+
+All graders are versioned (`1.0.0`), run locally without secondary LLM judge calls, and validate their configuration before any model request is executed:
+
+| Grader Type | Alias | Description |
+|---|---|---|
+| `exact-match` | — | Exact text comparison with configurable `caseSensitive`, `trimWhitespace`, and `collapseWhitespace`. |
+| `contains` | `required-content` | Verifies presence of `expected` string or `values` array (`matchAny: true/false`). |
+| `not-contains` | `forbidden-content` | Ensures none of the specified `forbidden` strings or `values` appear in the output. |
+| `json-valid` | — | Strictly parses the output as a single valid JSON value with no trailing tokens. |
+| `json-schema` | — | Validates parsed JSON against a Draft 2020-12 / Draft-07 schema (`type`, `required`, `properties`, `additionalProperties`, `enum`, `const`, `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, `items`, `minItems`, `maxItems`, `uniqueItems`, `allOf`, `anyOf`, `oneOf`). |
+
+---
+
+## ⚙️ Configuration at a Glance
+
+<details>
+<summary><strong>Example <code>suite.yaml</code> (EvaluationSuite)</strong></summary>
+
+```yaml
+apiVersion: llm-release-gate/v1
+kind: EvaluationSuite
+
+metadata:
+  name: customer-assistant
+  version: "1.0.0"
+
+dataset:
+  path: ./cases.jsonl
+
+execution:
+  timeout: 15s
+  concurrency: 1
+  repetitions: 1
+  warmupRequests: 0
+
+policy:
+  requireAllCases: true
+  onIncomplete: block
+  onInsufficientSamples: block
+  allowOptionalFailures: true
+  minPassRate: 1.0
+  maxLatencyP95Ms: 250.0
+  regression:
+    requireComparableBaseline: true
+    onIncomparableBaseline: block
+    maxPassRateDrop: 0.0
+    maxErrorRateIncrease: 0.0
+    maxLatencyP95IncreasePercent: 25.0
+    maxLatencyMeanIncreasePercent: 25.0
+
+artifacts:
+  includeRawOutputs: false
+```
+
+</details>
+
+<details>
+<summary><strong>Example <code>cases.jsonl</code> (Dataset Test Case)</strong></summary>
+
+```json
+{
+  "id": "structured-response-001",
+  "input": {
+    "messages": [
+      { "role": "user", "content": "Return a JSON object containing a status field and numeric code." }
+    ]
+  },
+  "assertions": [
+    { "id": "valid-json", "type": "json-valid", "required": true },
+    {
+      "id": "response-schema",
+      "type": "json-schema",
+      "required": true,
+      "config": {
+        "schema": {
+          "type": "object",
+          "required": ["status", "code"],
+          "properties": {
+            "status": { "type": "string", "enum": ["ok", "degraded"] },
+            "code": { "type": "integer", "minimum": 200, "maximum": 299 }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "tags": ["structured-output"]
+}
+```
+
+</details>
+
+---
+
+## 🛠️ Developer Commands
+
+```bash
+make check              # Run fmt-check, go vet, race-enabled tests, golangci-lint, build, and E2E smoke checks
+make test-race          # Run unit, HTTP integration, and 10-scenario E2E suite with Go race detector
+make lint               # Run go vet, gofmt check, and golangci-lint
+make vulncheck          # Run govulncheck static vulnerability analysis
+make validate-examples  # Validate all sample configurations and baseline reports in examples/basic/
 ```
 
 ---
 
-## Documentation
+## 📚 Documentation Hub
 
-- [Product Positioning & Phase 0 Validation](docs/product-positioning.md)
-- [Architecture & Responsibility Boundaries](docs/architecture.md)
-- [Configuration & Dataset Contract](docs/configuration.md)
-- [Evaluation & Baseline Regression Methodology](docs/evaluation-methodology.md)
-- [Security, Privacy & Secret Handling](docs/security.md)
-- [CI/CD Integration Guide](docs/ci-integration.md)
-- [Changelog](CHANGELOG.md)
+Detailed specifications, mathematical formulas, security controls, and architectural boundaries are maintained in dedicated documents:
+
+| Document | Contents |
+|---|---|
+| [**Product Positioning & Phase 0 Validation**](docs/product-positioning.md) | Ecosystem comparison (Promptfoo, DeepEval, `lm-eval`), release-gate gap analysis, and scope boundaries. |
+| [**Architecture & Responsibility Boundaries**](docs/architecture.md) | Component boundaries, package layout tree, and data-flow invariants. |
+| [**Configuration & Dataset Contract**](docs/configuration.md) | Full reference for `EvaluationSuite`, `CandidateConfig`, JSONL test cases, graders, and SHA-256 digest rules. |
+| [**Evaluation & Baseline Methodology**](docs/evaluation-methodology.md) | Gate state machine, percentile interpolation, `QualityComparable` vs `PerformanceComparable`, and zero-baseline handling. |
+| [**Security, Privacy & Secret Handling**](docs/security.md) | `apiKeyEnv` enforcement, automatic credential redaction, bounded response bodies, and raw-output privacy posture. |
+| [**CI/CD Integration Guide**](docs/ci-integration.md) | GitHub Actions workflows, exit-code handling in pipelines, and isolated `workflow_dispatch` live-endpoint runs. |
+| [**JSON Schemas (`schemas/`)**](schemas/) | Machine-readable JSON Schemas for [`report.schema.json`](schemas/report.schema.json), [`suite.schema.json`](schemas/suite.schema.json), [`candidate.schema.json`](schemas/candidate.schema.json), and [`dataset-case.schema.json`](schemas/dataset-case.schema.json). |
+| [**Changelog**](CHANGELOG.md) | Release history and versioned changes. |
