@@ -10,6 +10,7 @@
 [![Report Schema](https://img.shields.io/badge/Schema-llm--release--gate.report%2Fv1-6f42c1)](schemas/report.schema.json)
 [![Config API](https://img.shields.io/badge/API-llm--release--gate%2Fv1-0969da)](schemas/suite.schema.json)
 [![Offline CI Ready](https://img.shields.io/badge/CI-Zero--Cloud%20Deterministic-2ea44f)](docs/ci-integration.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [**Why LLM Release Gate?**](#-why-llm-release-gate) •
 [**How It Works**](#-how-it-works) •
@@ -405,3 +406,9 @@ Detailed specifications, mathematical formulas, security controls, and architect
 | [**CI/CD Integration Guide**](docs/ci-integration.md) | GitHub Actions workflows, exit-code handling in pipelines, and isolated `workflow_dispatch` live-endpoint runs. |
 | [**JSON Schemas (`schemas/`)**](schemas/) | Machine-readable JSON Schemas for [`report.schema.json`](schemas/report.schema.json), [`suite.schema.json`](schemas/suite.schema.json), [`candidate.schema.json`](schemas/candidate.schema.json), and [`dataset-case.schema.json`](schemas/dataset-case.schema.json). |
 | [**Changelog**](CHANGELOG.md) | Release history and versioned changes. |
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for full terms.

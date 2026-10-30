@@ -59,6 +59,9 @@ for target in "${TARGETS[@]}"; do
   mkdir -p "${STAGE_DIR}"
   cp "${BIN_PATH}" "${STAGE_DIR}/llm-release-gate${EXT}"
   cp README.md CHANGELOG.md "${STAGE_DIR}/"
+  if [ -f LICENSE ]; then
+    cp LICENSE "${STAGE_DIR}/"
+  fi
 
   if [ "${ARCHIVE_EXT}" = "zip" ]; then
     (cd "${STAGE_DIR}" && zip -q -r "../${ARCHIVE_NAME}" .)
