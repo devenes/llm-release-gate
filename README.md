@@ -5,7 +5,8 @@
 **Go-Native, Evaluator-Independent Release Qualification & Policy Gate for AI Workloads**
 
 [![CI](https://github.com/devenes/llm-release-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/devenes/llm-release-gate/actions/workflows/ci.yml)
-[![Go Version](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Release Packaging](https://github.com/devenes/llm-release-gate/actions/workflows/release.yml/badge.svg)](https://github.com/devenes/llm-release-gate/actions/workflows/release.yml)
+[![Go Version](https://img.shields.io/badge/Go-1.27.3-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Report Schema](https://img.shields.io/badge/Schema-llm--release--gate.report%2Fv1-6f42c1)](schemas/report.schema.json)
 [![Config API](https://img.shields.io/badge/API-llm--release--gate%2Fv1-0969da)](schemas/suite.schema.json)
 [![Offline CI Ready](https://img.shields.io/badge/CI-Zero--Cloud%20Deterministic-2ea44f)](docs/ci-integration.md)
@@ -13,8 +14,9 @@
 [**Why LLM Release Gate?**](#-why-llm-release-gate) •
 [**How It Works**](#-how-it-works) •
 [**Quick Start**](#-quick-start) •
+[**Example Workflows**](#-example-workflows) •
 [**Exit Code Contract**](#-release-decision--exit-code-contract) •
-[**Configuration**](#-configuration-at-a-glance) •
+[**Cross-Platform Releases**](#-cross-platform-distribution--packaging) •
 [**Documentation**](#-documentation-hub)
 
 </div>
@@ -84,11 +86,23 @@ flowchart LR
 
 ### 1. Build the CLI
 
+Requires **Go 1.27.3+** (automatically resolved via `GOTOOLCHAIN=auto` from `go.mod`):
+
 ```bash
 make build
 ./bin/llm-release-gate version
-# llm-release-gate version 0.1.0 (schema llm-release-gate.report/v1)
 ```
+
+```text
+llm-release-gate version 0.1.0-dev (development)
+  commit:         6460b42aa5a9d56c3999ccaf6c3d3f41be7cf7c4 (clean)
+  buildDate:      2026-10-30T20:20:00Z
+  goVersion:      go1.27.3
+  platform:       darwin/arm64
+  schemaVersion:  llm-release-gate.report/v1
+```
+
+You can also inspect structured build provenance as JSON via `./bin/llm-release-gate version --json`, or inspect command-specific flags with `./bin/llm-release-gate <command> --help`.
 
 ### 2. Validate Configuration, Dataset, Graders & Baseline (Pre-Flight)
 
@@ -310,14 +324,69 @@ artifacts:
 
 ---
 
+## 🧪 Example Workflows
+
+The repository includes two complete, self-contained synthetic workflows:
+
+### Example A — Offline Deterministic Evaluation ([`examples/basic/`](examples/basic/README.md))
+
+Demonstrates offline schema validation, content checks, and gate exit codes (`0` PASS, `1` FAIL, `3` BLOCKED) without API keys or external services:
+
+```bash
+./bin/llm-release-gate validate --suite examples/basic/suite.yaml --candidate examples/basic/candidate.yaml
+./bin/llm-release-gate run --suite examples/basic/suite.yaml --candidate examples/basic/candidate.yaml --output artifacts/example-a/pass/
+```
+
+### Example B — Baseline Regression Qualification ([`examples/baseline-regression/`](examples/baseline-regression/README.md))
+
+Demonstrates comparing an upgraded model candidate (`v1.1`) against an approved baseline (`v1.0`) to enforce `maxPassRateDrop: 0.0` and `maxLatencyP95IncreasePercent: 20.0`:
+
+```bash
+# 1. Passing candidate upgrade (Exit Code 0)
+./bin/llm-release-gate run \
+  --suite examples/baseline-regression/suite.yaml \
+  --candidate examples/baseline-regression/candidate-pass.yaml \
+  --baseline examples/baseline-regression/baselines/approved.json \
+  --output artifacts/example-b/pass/
+
+# 2. Candidate with +150% latency regression (Exit Code 1)
+./bin/llm-release-gate run \
+  --suite examples/baseline-regression/suite.yaml \
+  --candidate examples/baseline-regression/candidate-fail-latency.yaml \
+  --baseline examples/baseline-regression/baselines/approved.json \
+  --output artifacts/example-b/fail-latency/
+```
+
+---
+
+## 📦 Cross-Platform Distribution & Packaging
+
+Build release-candidate binaries, `.tar.gz`/`.zip` archives, `SHA256SUMS`, and `manifest.json` for all 5 supported target platforms:
+
+```bash
+make release-artifacts
+shasum -a 256 -c dist/SHA256SUMS
+```
+
+| Target OS | Architecture | Binary Artifact | Archive Format | Verification Status |
+|---|---|---|---|---|
+| **macOS** | `arm64` (Apple Silicon) | `llm-release-gate_<ver>_darwin_arm64` | `.tar.gz` | Compiled & Runtime-Tested (Local M1 Host) |
+| **macOS** | `amd64` (Intel) | `llm-release-gate_<ver>_darwin_amd64` | `.tar.gz` | Cross-Compiled (`CGO_ENABLED=0`) |
+| **Linux** | `amd64` (`x86_64`) | `llm-release-gate_<ver>_linux_amd64` | `.tar.gz` | Compiled & Runtime-Tested (GitHub Actions Ubuntu) |
+| **Linux** | `arm64` (`aarch64`) | `llm-release-gate_<ver>_linux_arm64` | `.tar.gz` | Cross-Compiled (`CGO_ENABLED=0`) |
+| **Windows** | `amd64` (`x86_64`) | `llm-release-gate_<ver>_windows_amd64.exe` | `.zip` | Cross-Compiled (`CGO_ENABLED=0`) |
+
+---
+
 ## 🛠️ Developer Commands
 
 ```bash
-make check              # Run fmt-check, go vet, race-enabled tests, golangci-lint, build, and E2E smoke checks
-make test-race          # Run unit, HTTP integration, and 10-scenario E2E suite with Go race detector
+make check              # Run fmt-check, go vet, race-enabled tests, golangci-lint, govulncheck, build, and E2E smoke checks
+make test-race          # Run unit, HTTP integration, and E2E suite with Go race detector
 make lint               # Run go vet, gofmt check, and golangci-lint
-make vulncheck          # Run govulncheck static vulnerability analysis
-make validate-examples  # Validate all sample configurations and baseline reports in examples/basic/
+make vulncheck          # Run govulncheck static vulnerability analysis (Go 1.27.3)
+make validate-examples  # Validate Example A (examples/basic) and Example B (examples/baseline-regression)
+make release-artifacts  # Build cross-platform binaries, archives, SHA256SUMS, and manifest.json in dist/
 ```
 
 ---

@@ -432,3 +432,70 @@ execution:
 		}
 	})
 }
+
+func TestCLIHelpAndVersionAndOutputSafety(t *testing.T) {
+	helpCmds := [][]string{
+		{"--help"},
+		{"help"},
+		{"help", "validate"},
+		{"help", "run"},
+		{"help", "compare"},
+		{"help", "ingest"},
+		{"help", "version"},
+		{"validate", "--help"},
+		{"run", "--help"},
+		{"compare", "--help"},
+		{"ingest", "--help"},
+		{"version", "--help"},
+	}
+
+	for _, args := range helpCmds {
+		code, stdout, stderr := runCLIHelper(t, args...)
+		if code != result.ExitPass {
+			t.Errorf("expected help command %v to exit 0, got %d (stderr: %s)", args, code, stderr)
+		}
+		if !strings.Contains(stdout, "Usage:") {
+			t.Errorf("expected help command %v stdout to contain 'Usage:', got %q", args, stdout)
+		}
+	}
+
+	// Test version and version --json
+	vCode, vOut, vErr := runCLIHelper(t, "version")
+	if vCode != result.ExitPass {
+		t.Fatalf("version failed with %d: %s", vCode, vErr)
+	}
+	if !strings.Contains(vOut, "commit:") || !strings.Contains(vOut, "schemaVersion:") {
+		t.Errorf("unexpected version output: %s", vOut)
+	}
+
+	vjCode, vjOut, vjErr := runCLIHelper(t, "version", "--json")
+	if vjCode != result.ExitPass {
+		t.Fatalf("version --json failed with %d: %s", vjCode, vjErr)
+	}
+	var meta result.BuildMetadata
+	if err := json.Unmarshal([]byte(vjOut), &meta); err != nil {
+		t.Fatalf("failed to unmarshal version --json: %v", err)
+	}
+	if meta.Version == "" || meta.GoVersion == "" || meta.Platform == "" || meta.SchemaVersion != result.SchemaVersion {
+		t.Errorf("unexpected BuildMetadata: %+v", meta)
+	}
+
+	// Test safe handling of conflicting output paths
+	tmpDir := t.TempDir()
+	existingFile := filepath.Join(tmpDir, "existing-file")
+	if err := os.WriteFile(existingFile, []byte("hello"), 0o600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	repoRoot := filepath.Clean(filepath.Join("..", ".."))
+	exampleSuite := filepath.Join(repoRoot, "examples", "basic", "suite.yaml")
+	exampleCand := filepath.Join(repoRoot, "examples", "basic", "candidate.yaml")
+
+	conflictCode, _, conflictErr := runCLIHelper(t, "run",
+		"--suite", exampleSuite,
+		"--candidate", exampleCand,
+		"--output", existingFile,
+	)
+	if conflictCode != result.ExitInvalid {
+		t.Errorf("expected exit code 2 when --output directory path points to an existing regular file, got %d (stderr: %s)", conflictCode, conflictErr)
+	}
+}

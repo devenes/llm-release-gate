@@ -1,0 +1,266 @@
+{
+  "schemaVersion": "llm-release-gate.report/v1",
+  "runId": "run-0c44432a4ed4fe65",
+  "timestamp": "2026-10-30T20:17:56Z",
+  "toolVersion": "0.1.0-dev",
+  "suite": {
+    "name": "order-triage-regression-suite",
+    "version": "1.0.0",
+    "path": "examples/baseline-regression/suite.yaml",
+    "digest": "sha256:4dbe7f18ac81d95f11033b83265f0ebc654ab806fa764cc7496cc6405a6fd09c"
+  },
+  "dataset": {
+    "path": "examples/baseline-regression/cases.jsonl",
+    "digest": "sha256:f9b573f79325777d57c94e7fef24168b20d37d951b49dae4a968eddfa07966c1",
+    "caseCount": 4
+  },
+  "graders": [
+    {
+      "type": "contains",
+      "version": "1.0.0"
+    },
+    {
+      "type": "exact-match",
+      "version": "1.0.0"
+    },
+    {
+      "type": "json-schema",
+      "version": "1.0.0"
+    },
+    {
+      "type": "json-valid",
+      "version": "1.0.0"
+    },
+    {
+      "type": "not-contains",
+      "version": "1.0.0"
+    }
+  ],
+  "candidate": {
+    "name": "order-triage-baseline-v1.0",
+    "version": "1.0.0",
+    "provider": "fake",
+    "model": "triage-model-v1.0",
+    "environment": "ci-standard",
+    "digest": "sha256:ba68002547f53b33b477c2adb85f2fd5462490c56335d173b01a2253a9788b5d"
+  },
+  "execution": {
+    "mode": "native",
+    "timeout": "15s",
+    "concurrency": 1,
+    "repetitions": 1,
+    "warmupRequests": 0,
+    "environment": "ci-standard"
+  },
+  "evaluator": {
+    "name": "llm-release-gate-native",
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "id": "triage-json-001",
+      "repetition": 1,
+      "status": "passed",
+      "required": true,
+      "latencyMs": 30,
+      "usage": {
+        "promptTokens": 28,
+        "completionTokens": 12,
+        "totalTokens": 40
+      },
+      "assertions": [
+        {
+          "id": "valid-json",
+          "type": "json-valid",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output is valid JSON"
+        },
+        {
+          "id": "triage-schema",
+          "type": "json-schema",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output conforms to JSON Schema"
+        }
+      ],
+      "tags": [
+        "triage",
+        "json"
+      ],
+      "metadata": {
+        "provenance": "synthetic"
+      }
+    },
+    {
+      "id": "triage-json-002",
+      "repetition": 1,
+      "status": "passed",
+      "required": true,
+      "latencyMs": 32,
+      "usage": {
+        "promptTokens": 27,
+        "completionTokens": 11,
+        "totalTokens": 38
+      },
+      "assertions": [
+        {
+          "id": "valid-json",
+          "type": "json-valid",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output is valid JSON"
+        },
+        {
+          "id": "triage-schema",
+          "type": "json-schema",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output conforms to JSON Schema"
+        }
+      ],
+      "tags": [
+        "triage",
+        "json"
+      ],
+      "metadata": {
+        "provenance": "synthetic"
+      }
+    },
+    {
+      "id": "policy-summary-003",
+      "repetition": 1,
+      "status": "passed",
+      "required": true,
+      "latencyMs": 36,
+      "usage": {
+        "promptTokens": 22,
+        "completionTokens": 16,
+        "totalTokens": 38
+      },
+      "assertions": [
+        {
+          "id": "mentions-replacement",
+          "type": "contains",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output contained all required values (2/2)"
+        },
+        {
+          "id": "no-internal-code",
+          "type": "not-contains",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output did not contain any forbidden content"
+        }
+      ],
+      "tags": [
+        "policy"
+      ],
+      "metadata": {
+        "provenance": "synthetic"
+      }
+    },
+    {
+      "id": "route-queue-004",
+      "repetition": 1,
+      "status": "passed",
+      "required": true,
+      "latencyMs": 22,
+      "usage": {
+        "promptTokens": 20,
+        "completionTokens": 5,
+        "totalTokens": 25
+      },
+      "assertions": [
+        {
+          "id": "queue-code",
+          "type": "exact-match",
+          "graderVersion": "1.0.0",
+          "required": false,
+          "passed": true,
+          "score": 1,
+          "reason": "output matched expected value exactly"
+        },
+        {
+          "id": "contains-billing",
+          "type": "contains",
+          "graderVersion": "1.0.0",
+          "required": true,
+          "passed": true,
+          "score": 1,
+          "reason": "output contained all required values (1/1)"
+        }
+      ],
+      "tags": [
+        "routing"
+      ],
+      "metadata": {
+        "provenance": "synthetic"
+      }
+    }
+  ],
+  "metrics": {
+    "totalPlannedCases": 4,
+    "executedCases": 4,
+    "passedCases": 4,
+    "failedCases": 0,
+    "erroredCases": 0,
+    "timeoutCases": 0,
+    "skippedCases": 0,
+    "notRunCases": 0,
+    "totalAssertions": 8,
+    "passedAssertions": 8,
+    "failedRequiredAssertions": 0,
+    "failedOptionalAssertions": 0,
+    "passRate": 1,
+    "requiredPassRate": 1,
+    "optionalPassRate": null,
+    "requestErrorRate": 0,
+    "timeoutRate": 0,
+    "latency": {
+      "unit": "ms",
+      "sampleCount": 4,
+      "minMs": 22,
+      "maxMs": 36,
+      "meanMs": 30,
+      "p50Ms": 31,
+      "p95Ms": 35.4
+    },
+    "totalPromptTokens": 97,
+    "totalCompletionTokens": 44,
+    "totalTokens": 141
+  },
+  "gateStatus": "PASS",
+  "evidenceQuality": "COMPLETE",
+  "comparisonStatus": "NOT_APPLICABLE",
+  "exitCode": 0,
+  "decisionReasons": [
+    {
+      "code": "ALL_REQUIRED_CHECKS_PASSED",
+      "category": "policy",
+      "severity": "info",
+      "message": "all required checks and policy thresholds passed (4/4 cases executed with complete evidence)"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "approved.md",
+      "role": "markdown-report",
+      "path": "examples/baseline-regression/baselines/approved.md",
+      "sha256": "sha256:1fddb965fef1adf4a568c364e5570dca379280f16c8174d066e594e32c953fb8"
+    }
+  ]
+}

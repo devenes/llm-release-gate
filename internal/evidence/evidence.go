@@ -18,12 +18,41 @@ type BundlePaths struct {
 	MarkdownPath string
 }
 
+// ValidateOutputPath verifies that outputPath is non-empty and does not conflict with
+// existing file/directory types before an evaluation is executed.
+func ValidateOutputPath(outputPath string) error {
+	clean := strings.TrimSpace(outputPath)
+	if clean == "" {
+		return fmt.Errorf("output path is required")
+	}
+
+	if strings.HasSuffix(strings.ToLower(clean), ".json") {
+		if info, err := os.Stat(clean); err == nil && info.IsDir() {
+			return fmt.Errorf("output path %q ends with .json but is an existing directory", clean)
+		}
+		mdPath := strings.TrimSuffix(clean, filepath.Ext(clean)) + ".md"
+		if info, err := os.Stat(mdPath); err == nil && info.IsDir() {
+			return fmt.Errorf("companion Markdown output path %q is an existing directory", mdPath)
+		}
+		parent := filepath.Dir(clean)
+		if info, err := os.Stat(parent); err == nil && !info.IsDir() {
+			return fmt.Errorf("parent of output path %q (%q) is an existing file, not a directory", clean, parent)
+		}
+		return nil
+	}
+
+	if info, err := os.Stat(clean); err == nil && !info.IsDir() {
+		return fmt.Errorf("output directory path %q is an existing regular file (specify a directory path or a file ending in .json)", clean)
+	}
+	return nil
+}
+
 // WriteBundle writes both the JSON and Markdown report artifacts to outputPath.
 // If outputPath ends with ".json", it writes the JSON file at outputPath and the Markdown file alongside it with ".md".
 // Otherwise, outputPath is treated as an artifact directory where "report.json" and "report.md" are written.
 func WriteBundle(outputPath string, rep *result.Report) (*BundlePaths, error) {
-	if strings.TrimSpace(outputPath) == "" {
-		return nil, fmt.Errorf("output path is required")
+	if err := ValidateOutputPath(outputPath); err != nil {
+		return nil, err
 	}
 
 	var jsonPath, mdPath string

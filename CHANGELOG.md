@@ -2,6 +2,18 @@
 
 All notable changes to **LLM Release Gate** are documented in this file.
 
+## [0.1.0-rc.1] - 2026-10-30
+
+### Added
+- Build provenance and version metadata (`internal/result/version.go`) supporting `-ldflags` injection (`ToolVersion`, `GitCommit`, `BuildDate`, `BuildType`) and `runtime/debug.ReadBuildInfo` fallback, plus `llm-release-gate version --json`.
+- Subcommand `--help` and `help <subcommand>` support across `validate`, `run`, `compare`, `ingest`, and `version` with exit code `0`.
+- Pre-flight output path conflict validation (`evidence.ValidateOutputPath`) preventing accidental directory/file collisions before model execution.
+- Complete **Example B — Baseline Regression Qualification** (`examples/baseline-regression/`) alongside **Example A — Offline Evaluation** (`examples/basic/`).
+- Cross-platform release packaging script (`scripts/package-release.sh`), `make release-artifacts` target, and GitHub Actions release packaging workflow (`.github/workflows/release.yml`) generating binaries, archives, `SHA256SUMS`, and `manifest.json` for `darwin/arm64`, `darwin/amd64`, `linux/amd64`, `linux/arm64`, and `windows/amd64`.
+
+### Security
+- Pinned Go toolchain to `go 1.27.3` in `go.mod` and GitHub Actions workflows, resolving `crypto/x509` standard library advisory `GO-2026-6809` (`govulncheck ./...` reports `No vulnerabilities found.`).
+
 ## [0.1.0] - 2026-10-29
 
 ### Added

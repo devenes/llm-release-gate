@@ -5,9 +5,6 @@ import "fmt"
 // SchemaVersion is the canonical schema version for LLM Release Gate JSON reports.
 const SchemaVersion = "llm-release-gate.report/v1"
 
-// ToolVersion is the current version of the llm-release-gate CLI.
-const ToolVersion = "0.1.0"
-
 // GateStatus represents the primary release-gate decision.
 type GateStatus string
 

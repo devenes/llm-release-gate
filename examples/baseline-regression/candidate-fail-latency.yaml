@@ -1,0 +1,26 @@
+apiVersion: llm-release-gate/v1
+kind: CandidateConfig
+
+metadata:
+  name: order-triage-candidate-v1.1-latency-regressed
+  version: "1.1.0-slow"
+  environment: ci-standard
+
+provider:
+  type: fake
+  model: triage-model-v1.1-unoptimized
+  fake:
+    mode: normal
+    cases:
+      triage-json-001:
+        output: '{"category":"damaged_item","urgency":"high"}'
+        latencyMs: 75.0
+      triage-json-002:
+        output: '{"category":"billing","urgency":"high"}'
+        latencyMs: 82.0
+      policy-summary-003:
+        output: 'Damaged shipments qualify for a free replacement within 14 days of delivery.'
+        latencyMs: 90.0
+      route-queue-004:
+        output: 'QUEUE_BILLING_HIGH'
+        latencyMs: 55.0

@@ -1,0 +1,135 @@
+name: Release Packaging
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Release or RC version string (e.g. 0.1.0-rc.1 or 0.1.0)"
+        required: true
+        default: "0.1.0-rc.1"
+      build_type:
+        description: "Build type metadata (release-candidate or release)"
+        required: true
+        default: "release-candidate"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Pre-Release Verification & Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.27.3
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+
+      - name: Check formatting and run go vet
+        run: |
+          make fmt-check
+          make vet
+
+      - name: Run unit, integration, and E2E tests with race detector
+        run: go test -v -count=1 -race ./...
+
+      - name: Run govulncheck vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+      - name: Validate example suites and run E2E smoke checks
+        run: |
+          make validate-examples
+          make e2e
+
+  matrix-build:
+    name: Cross-Platform Matrix Build (${{ matrix.goos }}/${{ matrix.goarch }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - goos: darwin
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.27.3
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+
+      - name: Compile ${{ matrix.goos }}/${{ matrix.goarch }} binary
+        run: |
+          VERSION="${{ inputs.release_version || github.ref_name }}"
+          VERSION="${VERSION#v}"
+          if [ -z "$VERSION" ]; then VERSION="0.1.0-rc.1"; fi
+          BUILD_TYPE="${{ inputs.build_type || 'release' }}"
+          GIT_COMMIT="$(git rev-parse HEAD)"
+          BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          EXT=""
+          if [ "${{ matrix.goos }}" = "windows" ]; then EXT=".exe"; fi
+          mkdir -p build-matrix
+          CGO_ENABLED=0 GOOS="${{ matrix.goos }}" GOARCH="${{ matrix.goarch }}" \
+            go build -trimpath \
+            -ldflags="-s -w -X github.com/devenes/llm-release-gate/internal/result.ToolVersion=${VERSION} -X github.com/devenes/llm-release-gate/internal/result.GitCommit=${GIT_COMMIT} -X github.com/devenes/llm-release-gate/internal/result.BuildDate=${BUILD_DATE} -X github.com/devenes/llm-release-gate/internal/result.BuildType=${BUILD_TYPE}" \
+            -o "build-matrix/llm-release-gate_${VERSION}_${{ matrix.goos }}_${{ matrix.goarch }}${EXT}" \
+            ./cmd/llm-release-gate
+
+      - name: Runtime smoke test on linux/amd64 runner
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: |
+          BIN=$(ls build-matrix/llm-release-gate_*_linux_amd64)
+          "$BIN" version
+          "$BIN" validate --suite examples/basic/suite.yaml --candidate examples/basic/candidate.yaml
+
+  package:
+    name: Bundle Artifacts, Checksums & Manifest
+    needs: [verify, matrix-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.27.3
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+          cache: true
+
+      - name: Build cross-platform release bundle, SHA256SUMS, and manifest.json
+        run: |
+          VERSION="${{ inputs.release_version || github.ref_name }}"
+          VERSION="${VERSION#v}"
+          if [ -z "$VERSION" ]; then VERSION="0.1.0-rc.1"; fi
+          BUILD_TYPE="${{ inputs.build_type || 'release' }}"
+          RELEASE_VERSION="$VERSION" RELEASE_BUILD_TYPE="$BUILD_TYPE" make release-artifacts
+
+      - name: Upload release candidate artifact bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: llm-release-gate-dist
+          path: dist/*
+          retention-days: 30

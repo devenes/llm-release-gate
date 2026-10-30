@@ -1,0 +1,35 @@
+apiVersion: llm-release-gate/v1
+kind: EvaluationSuite
+
+metadata:
+  name: order-triage-regression-suite
+  version: "1.0.0"
+  description: "Baseline regression qualification suite for synthetic order triage and JSON routing"
+
+dataset:
+  path: ./cases.jsonl
+
+execution:
+  timeout: 15s
+  concurrency: 1
+  repetitions: 1
+  warmupRequests: 0
+
+policy:
+  requireAllCases: true
+  onIncomplete: block
+  onInsufficientSamples: block
+  allowOptionalFailures: true
+  minPassRate: 0.75
+  maxLatencyP95Ms: 500.0
+  regression:
+    requireComparableBaseline: true
+    onIncomparableBaseline: block
+    requirePerformanceComparable: true
+    maxPassRateDrop: 0.0
+    maxErrorRateIncrease: 0.0
+    maxLatencyP95IncreasePercent: 20.0
+    maxLatencyMeanIncreasePercent: 20.0
+
+artifacts:
+  includeRawOutputs: false

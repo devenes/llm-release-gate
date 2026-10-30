@@ -20,10 +20,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Go
+      - name: Set up Go 1.27.3
         uses: actions/setup-go@v5
         with:
-          go-version: stable
+          go-version: "1.27.3"
           cache: true
 
       - name: Check formatting (gofmt)
@@ -41,33 +41,39 @@ jobs:
       - name: Build CLI binary
         run: make build
 
-      - name: Run unit, HTTP integration, and E2E tests with race detector
-        run: go test -v -race -coverprofile=coverage.out ./...
-
-      - name: Validate sample suite, candidate, dataset, and baseline
+      - name: Verify CLI version and help commands
         run: |
-          ./bin/llm-release-gate validate \
-            --suite examples/basic/suite.yaml \
-            --candidate examples/basic/candidate.yaml \
-            --baseline examples/basic/baselines/approved.json
+          ./bin/llm-release-gate version
+          ./bin/llm-release-gate version --json
+          ./bin/llm-release-gate --help
+          ./bin/llm-release-gate validate --help
+          ./bin/llm-release-gate run --help
+          ./bin/llm-release-gate compare --help
+          ./bin/llm-release-gate ingest --help
 
-      - name: Exercise deterministic CLI release-gate scenarios
+      - name: Run unit, HTTP integration, and E2E tests with race detector
+        run: go test -v -count=1 -race -coverprofile=coverage.out ./...
+
+      - name: Validate Example A and Example B suites, datasets, and baselines
+        run: make validate-examples
+
+      - name: Exercise deterministic CLI release-gate scenarios (Example A & Example B)
         run: |
           mkdir -p artifacts/ci-scenarios
 
-          # 1. PASS scenario (expect exit 0)
+          # 1. Example A — PASS scenario (expect exit 0)
           ./bin/llm-release-gate run \
             --suite examples/basic/suite.yaml \
             --candidate examples/basic/candidate.yaml \
             --baseline examples/basic/baselines/approved.json \
-            --output artifacts/ci-scenarios/pass
+            --output artifacts/ci-scenarios/example-a-pass
 
-          # 2. FAIL scenario (expect exit 1)
+          # 2. Example A — FAIL scenario (expect exit 1)
           set +e
           ./bin/llm-release-gate run \
             --suite examples/basic/suite.yaml \
             --candidate examples/basic/candidate-fail.yaml \
-            --output artifacts/ci-scenarios/fail
+            --output artifacts/ci-scenarios/example-a-fail
           fail_code=$?
           set -e
           if [ "$fail_code" -ne 1 ]; then
@@ -75,12 +81,12 @@ jobs:
             exit 1
           fi
 
-          # 3. BLOCKED scenario (expect exit 3)
+          # 3. Example A — BLOCKED scenario (expect exit 3)
           set +e
           ./bin/llm-release-gate run \
             --suite examples/basic/suite.yaml \
             --candidate examples/basic/candidate-blocked.yaml \
-            --output artifacts/ci-scenarios/blocked
+            --output artifacts/ci-scenarios/example-a-blocked
           blocked_code=$?
           set -e
           if [ "$blocked_code" -ne 3 ]; then
@@ -88,32 +94,46 @@ jobs:
             exit 1
           fi
 
-          # 4. REGRESSION scenario (expect exit 1)
+          # 4. Example B — Baseline Regression PASS (expect exit 0)
+          ./bin/llm-release-gate run \
+            --suite examples/baseline-regression/suite.yaml \
+            --candidate examples/baseline-regression/candidate-pass.yaml \
+            --baseline examples/baseline-regression/baselines/approved.json \
+            --output artifacts/ci-scenarios/example-b-pass
+
+          # 5. Example B — Baseline Regression FAIL (expect exit 1)
           set +e
           ./bin/llm-release-gate run \
-            --suite examples/basic/suite.yaml \
-            --candidate examples/basic/candidate-regression.yaml \
-            --baseline examples/basic/baselines/approved.json \
-            --output artifacts/ci-scenarios/regression
+            --suite examples/baseline-regression/suite.yaml \
+            --candidate examples/baseline-regression/candidate-fail-latency.yaml \
+            --baseline examples/baseline-regression/baselines/approved.json \
+            --output artifacts/ci-scenarios/example-b-fail
           reg_code=$?
           set -e
           if [ "$reg_code" -ne 1 ]; then
-            echo "Expected exit code 1 for REGRESSION scenario, got $reg_code"
+            echo "Expected exit code 1 for Example B REGRESSION scenario, got $reg_code"
             exit 1
           fi
 
-          # 5. COMPARE scenario (expect exit 0)
+          # 6. Offline Compare scenario (expect exit 0)
           ./bin/llm-release-gate compare \
             --baseline examples/basic/baselines/approved.json \
-            --candidate artifacts/ci-scenarios/pass/report.json \
+            --candidate artifacts/ci-scenarios/example-a-pass/report.json \
             --suite examples/basic/suite.yaml \
             --output artifacts/ci-scenarios/compare
 
-          # 6. INGEST Promptfoo v3 scenario (expect exit 0)
+          # 7. Promptfoo v3 Ingest scenario (expect exit 0)
           ./bin/llm-release-gate ingest \
             --source promptfoo \
             --input testdata/promptfoo/valid-v3.json \
             --output artifacts/ci-scenarios/promptfoo
+
+      - name: Verify cross-platform release packaging (5 target platforms)
+        run: |
+          make release-artifacts
+          ls -la dist/
+          cat dist/SHA256SUMS
+          cat dist/manifest.json
 
       - name: Upload generated evaluation reports as CI artifacts
         if: always()
@@ -122,5 +142,7 @@ jobs:
           name: release-gate-ci-reports
           path: |
             artifacts/ci-scenarios/**
+            dist/manifest.json
+            dist/SHA256SUMS
             coverage.out
           retention-days: 7
