@@ -7,6 +7,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -151,6 +153,10 @@ func runEvaluate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	suitePath := fs.String("suite", "", "Path to evaluation suite YAML file (required)")
 	candidatePath := fs.String("candidate", "", "Path to candidate configuration YAML file (required)")
 	baselinePath := fs.String("baseline", "", "Optional path to baseline report JSON file")
+	bundleManifestPath := fs.String("bundle-manifest", "", "Optional path to bundle-manifest.json (bundle-identity/v1) for native artifact binding")
+	signingKeyPath := fs.String("signing-key", "", "Optional path to evaluator PEM private key for native DSSE attestation signing")
+	signingKeyID := fs.String("signing-key-id", "", "Optional evaluator key ID for native DSSE attestation signing")
+	attestationOutputPath := fs.String("attestation-output", "", "Optional output path for signed DSSE evaluation attestation")
 	outputPath := fs.String("output", "", "Output directory or JSON file path for generated artifacts (required)")
 
 	if err := fs.Parse(args); err != nil {
@@ -195,6 +201,39 @@ func runEvaluate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return result.ExitInvalid
 	}
 
+	var boundBundleID string
+	if strings.TrimSpace(*bundleManifestPath) != "" {
+		bmInfo, bmErr := evidence.LoadAndVerifyBundleManifest(*bundleManifestPath)
+		if bmErr != nil {
+			_, _ = fmt.Fprintf(stderr, "bundle manifest error: %s\n", config.RedactSecrets(bmErr.Error()))
+			return result.ExitInvalid
+		}
+		if bErr := evidence.BindCandidateToBundleID(cand, bmInfo.BundleID); bErr != nil {
+			_, _ = fmt.Fprintf(stderr, "bundle binding error: %s\n", config.RedactSecrets(bErr.Error()))
+			return result.ExitInvalid
+		}
+		boundBundleID = bmInfo.BundleID
+	} else if cand.Metadata.Metadata != nil {
+		boundBundleID = strings.TrimSpace(cand.Metadata.Metadata[evidence.MetadataKeyModelBundleID])
+	}
+
+	var privKeyPEM []byte
+	if strings.TrimSpace(*signingKeyPath) != "" {
+		if boundBundleID == "" {
+			_, _ = fmt.Fprintln(stderr, "error: --signing-key requires --bundle-manifest or candidate.metadata.model_bundle_id for native artifact binding")
+			return result.ExitInvalid
+		}
+		if err := evidence.ValidateSHA256Digest(boundBundleID); err != nil {
+			_, _ = fmt.Fprintf(stderr, "bundle binding error: %v\n", err)
+			return result.ExitInvalid
+		}
+		privKeyPEM, err = os.ReadFile(strings.TrimSpace(*signingKeyPath))
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "signing key error: %s\n", config.RedactSecrets(err.Error()))
+			return result.ExitInvalid
+		}
+	}
+
 	var baseRep *result.Report
 	if strings.TrimSpace(*baselinePath) != "" {
 		baseRep, err = baseline.LoadReport(*baselinePath)
@@ -219,6 +258,28 @@ func runEvaluate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "artifact error: %s\n", config.RedactSecrets(err.Error()))
 		return result.ExitInternal
+	}
+
+	if len(privKeyPEM) > 0 {
+		repBytes, rErr := os.ReadFile(paths.JSONPath)
+		if rErr != nil {
+			_, _ = fmt.Fprintf(stderr, "artifact error reading generated report: %s\n", config.RedactSecrets(rErr.Error()))
+			return result.ExitInternal
+		}
+		dsseBytes, _, sErr := evidence.SignNativeEvaluationAttestation(repBytes, rep, boundBundleID, privKeyPEM, *signingKeyID, "")
+		if sErr != nil {
+			_, _ = fmt.Fprintf(stderr, "attestation signing error: %s\n", config.RedactSecrets(sErr.Error()))
+			return result.ExitInvalid
+		}
+		attPath := evidence.ResolveAttestationOutputPath(*outputPath, *attestationOutputPath)
+		if err := os.MkdirAll(filepath.Dir(attPath), 0o755); err != nil {
+			_, _ = fmt.Fprintf(stderr, "attestation mkdir error: %s\n", config.RedactSecrets(err.Error()))
+			return result.ExitInternal
+		}
+		if err := os.WriteFile(attPath, dsseBytes, 0o600); err != nil {
+			_, _ = fmt.Fprintf(stderr, "attestation write error: %s\n", config.RedactSecrets(err.Error()))
+			return result.ExitInternal
+		}
 	}
 
 	printOutcomeSummary(stdout, "EVALUATION", rep, paths)
@@ -465,18 +526,22 @@ Example:
 
 func printRunHelp(w io.Writer) {
 	_, _ = fmt.Fprintln(w, `Usage:
-  llm-release-gate run --suite <suite.yaml> --candidate <candidate.yaml> [--baseline <report.json>] --output <dir|file.json>
+  llm-release-gate run --suite <suite.yaml> --candidate <candidate.yaml> [--baseline <report.json>] [--bundle-manifest <bundle-manifest.json>] [--signing-key <key.pem>] [--signing-key-id <id>] [--attestation-output <file.dsse.json>] --output <dir|file.json>
 
 Description:
   Validates inputs, executes the evaluation dataset against the configured candidate provider,
   grades assertions deterministically, compares against an optional baseline report, evaluates
-  the release policy, and writes JSON and Markdown evidence artifacts.
+  the release policy, and writes JSON, Markdown, and optional signed DSSE evidence artifacts.
 
 Flags:
-  --suite <path>       Path to EvaluationSuite YAML file (required)
-  --candidate <path>   Path to CandidateConfig YAML file (required)
-  --baseline <path>    Optional path to approved baseline Report JSON file
-  --output <path>      Output directory or .json file path for generated artifacts (required)
+  --suite <path>               Path to EvaluationSuite YAML file (required)
+  --candidate <path>           Path to CandidateConfig YAML file (required)
+  --baseline <path>            Optional path to approved baseline Report JSON file
+  --bundle-manifest <path>     Optional path to bundle-manifest.json (bundle-identity/v1) for native model binding
+  --signing-key <path>         Optional path to evaluator PEM private key for native DSSE attestation signing
+  --signing-key-id <id>        Optional evaluator key ID for native DSSE attestation signing
+  --attestation-output <path>  Optional output path for signed DSSE evaluation attestation
+  --output <path>              Output directory or .json file path for generated artifacts (required)
 
 Example:
   llm-release-gate run \

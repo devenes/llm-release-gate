@@ -104,3 +104,57 @@ func TestWriteBundleAndMarkdownAgreement(t *testing.T) {
 		t.Fatalf("expected WriteBundle to reject report containing secret pattern")
 	}
 }
+
+func TestNativeBundleManifestAndAttestationSigning(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// Construct a deterministic bundle-manifest.json and compute its valid JCS bundle_id and manifest_digest.
+	files := []canonicalFileEntry{
+		{
+			Path:   "config.json",
+			Role:   "model_config",
+			SHA256: "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+			Size:   128,
+		},
+		{
+			Path:   "model.safetensors",
+			Role:   "model_weights",
+			SHA256: "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+			Size:   1024,
+		},
+	}
+	idDoc := canonicalBundleIdentityDoc{
+		Files:         files,
+		SchemaVersion: BundleIdentitySchemaVersion,
+	}
+	idDocRaw, _ := CanonicalizeJSON([]byte(`{"files":[{"path":"config.json","role":"model_config","sha256":"sha256:1111111111111111111111111111111111111111111111111111111111111111","size":128},{"path":"model.safetensors","role":"model_weights","sha256":"sha256:2222222222222222222222222222222222222222222222222222222222222222","size":1024}],"schema_version":"bundle-identity/v1"}`))
+	_ = idDoc
+	bundleID := computeBytesSHA256(idDocRaw)
+
+	manifestSeed := `{"bundle_id":"` + bundleID + `","file_count":2,"files":[{"path":"config.json","role":"model_config","sha256":"sha256:1111111111111111111111111111111111111111111111111111111111111111","size":128},{"path":"model.safetensors","role":"model_weights","sha256":"sha256:2222222222222222222222222222222222222222222222222222222222222222","size":1024}],"manifest_digest":"","schema_version":"bundle-identity/v1","total_bytes":1152}`
+	canonManifest, err := CanonicalizeJSON([]byte(manifestSeed))
+	if err != nil {
+		t.Fatalf("CanonicalizeJSON failed: %v", err)
+	}
+	manifestDigest := computeBytesSHA256(canonManifest)
+	validManifestJSON := strings.Replace(manifestSeed, `"manifest_digest":""`, `"manifest_digest":"`+manifestDigest+`"`, 1)
+
+	manifestPath := filepath.Join(tmpDir, "bundle-manifest.json")
+	if err := os.WriteFile(manifestPath, []byte(validManifestJSON), 0o600); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+
+	info, err := LoadAndVerifyBundleManifest(manifestPath)
+	if err != nil {
+		t.Fatalf("LoadAndVerifyBundleManifest failed: %v", err)
+	}
+	if info.BundleID != bundleID {
+		t.Fatalf("expected bundle_id %s, got %s", bundleID, info.BundleID)
+	}
+
+	// Tampering with total_bytes or bundle_id must fail verification.
+	tampered := strings.Replace(validManifestJSON, `"size":1024`, `"size":2048`, 1)
+	if _, err := ParseAndVerifyBundleManifestBytes([]byte(tampered)); err == nil {
+		t.Fatalf("expected tampered bundle-manifest.json to fail verification")
+	}
+}
