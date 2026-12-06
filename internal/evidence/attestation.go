@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -267,9 +268,15 @@ func ResolveAttestationOutputPath(outputPath string, explicitAttestationPath str
 	}
 	clean := strings.TrimSpace(outputPath)
 	if strings.HasSuffix(strings.ToLower(clean), ".json") {
-		return strings.TrimSuffix(clean, ".json") + ".dsse.json"
+		return clean[:len(clean)-len(".json")] + ".dsse.json"
 	}
-	return clean + "/evaluation.dsse.json"
+	return filepath.Join(clean, "evaluation.dsse.json")
+}
+
+// ValidateSigningKeyPEM validates that rawPEM contains a supported private signing key before evaluation begins.
+func ValidateSigningKeyPEM(rawPEM []byte, keyID string) error {
+	_, _, _, err := parsePrivateKeyPEM(rawPEM, keyID)
+	return err
 }
 
 // SignNativeEvaluationAttestation creates a signed DSSE v1.0 evaluation-evidence/v1 attestation at evaluation time.

@@ -72,13 +72,16 @@ internal/
   metrics/                # Observation aggregation and percentile calculation (min, max, mean, p50, p95)
   baseline/               # Baseline comparability verification and delta calculation
   policy/                 # Release policy evaluation state machine
-  evidence/               # Artifact bundle management and SHA-256 checksums
+  evidence/               # Artifact bundle management, RFC 8785 bundle-manifest verification, and DSSE v1.0 attestation signing
   report/
     json/                 # Validated JSON report renderer
     markdown/             # Human-readable Markdown report renderer
 schemas/                  # JSON Schema definitions for reports, suites, candidates, and datasets
-examples/basic/           # Working sample suite, dataset, candidates, and approved baseline
+examples/
+  basic/                  # Working sample suite, dataset, candidates, and approved baseline
+  baseline-regression/    # Baseline regression qualification example (pass and latency-regression candidates)
+scripts/                  # Cross-platform release packaging script (package-release.sh)
 testdata/promptfoo/       # Sanitized Promptfoo v3 and unsupported v2 test fixtures
 docs/                     # Architecture, configuration, methodology, security, and CI documentation
-.github/workflows/        # Offline CI workflow and manual live-endpoint workflow
+.github/workflows/        # Offline CI, cross-platform release packaging, and manual live-endpoint workflows
 ```
