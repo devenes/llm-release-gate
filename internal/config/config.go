@@ -405,6 +405,9 @@ func (c *CandidateConfig) Validate() error {
 		if c.Provider.Fake != nil {
 			return fmt.Errorf("provider.fake cannot be set when provider.type is %q", ProviderOpenAICompatible)
 		}
+		if c.Provider.RequireAPIKey && strings.TrimSpace(c.Provider.APIKeyEnv) == "" {
+			return fmt.Errorf("provider.apiKeyEnv is required when provider.requireApiKey is true")
+		}
 		if c.Provider.APIKeyEnv != "" {
 			if ContainsSecretPattern(c.Provider.APIKeyEnv) || !envVarNameRegex.MatchString(c.Provider.APIKeyEnv) {
 				return fmt.Errorf("provider.apiKeyEnv must be a valid environment variable name (e.g. LLM_API_KEY), never a literal credential")

@@ -232,6 +232,10 @@ func runEvaluate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 			_, _ = fmt.Fprintf(stderr, "signing key error: %s\n", config.RedactSecrets(err.Error()))
 			return result.ExitInvalid
 		}
+		if err := evidence.ValidateSigningKeyPEM(privKeyPEM, *signingKeyID); err != nil {
+			_, _ = fmt.Fprintf(stderr, "signing key error: %s\n", config.RedactSecrets(err.Error()))
+			return result.ExitInvalid
+		}
 	}
 
 	var baseRep *result.Report

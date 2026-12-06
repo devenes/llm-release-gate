@@ -11,7 +11,7 @@ import (
 // Defaults represent a local development build so untagged builds are never confused with official releases.
 var (
 	// ToolVersion is the application version reported in CLI output and generated reports.
-	ToolVersion = "0.1.0-dev"
+	ToolVersion = "0.2.0-dev"
 
 	// GitCommit is the source revision SHA injected at build time or resolved from VCS build info.
 	GitCommit = ""

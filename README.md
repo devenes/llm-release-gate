@@ -85,21 +85,27 @@ flowchart LR
 
 ## 🚀 Quick Start
 
-### 1. Build the CLI
+### 1. Install or Build the CLI
 
-Requires **Go 1.27.3+** (automatically resolved via `GOTOOLCHAIN=auto` from `go.mod`):
+Requires **Go 1.27.3+** (automatically resolved via `GOTOOLCHAIN=auto` from `go.mod`), or download a prebuilt binary from [GitHub Releases](https://github.com/devenes/llm-release-gate/releases):
 
 ```bash
+# Install directly with Go
+go install github.com/devenes/llm-release-gate/cmd/llm-release-gate@latest
+
+# Or clone and build from source
+git clone https://github.com/devenes/llm-release-gate.git
+cd llm-release-gate
 make build
 ./bin/llm-release-gate version
 ```
 
 ```text
-llm-release-gate version 0.1.0-dev (development)
-  commit:         6460b42aa5a9d56c3999ccaf6c3d3f41be7cf7c4 (clean)
-  buildDate:      2026-10-30T20:20:00Z
+llm-release-gate version 0.2.0 (release)
+  commit:         <git-sha> (clean)
+  buildDate:      2026-12-06T00:00:00Z
   goVersion:      go1.27.3
-  platform:       darwin/arm64
+  platform:       linux/amd64
   schemaVersion:  llm-release-gate.report/v1
 ```
 
@@ -129,21 +135,21 @@ VALID: suite="customer-assistant" version="1.0.0" (sha256:aacc5f5b...) dataset="
   --candidate examples/basic/candidate.yaml \
   --baseline examples/basic/baselines/approved.json \
   --output artifacts/pass/
-# GATE_STATUS=PASS EVIDENCE=COMPLETE COMPARISON=COMPARABLE EXIT_CODE=0
+# MODE=EVALUATION GATE_STATUS=PASS EVIDENCE=COMPLETE COMPARISON=COMPARABLE EXIT_CODE=0 JSON=artifacts/pass/report.json MARKDOWN=artifacts/pass/report.md
 
 # ❌ FAIL Scenario — Required JSON Schema Violation (Exit Code 1)
 ./bin/llm-release-gate run \
   --suite examples/basic/suite.yaml \
   --candidate examples/basic/candidate-fail.yaml \
   --output artifacts/fail/
-# GATE_STATUS=FAIL EVIDENCE=COMPLETE COMPARISON=NOT_APPLICABLE EXIT_CODE=1
+# MODE=EVALUATION GATE_STATUS=FAIL EVIDENCE=COMPLETE COMPARISON=NOT_APPLICABLE EXIT_CODE=1 JSON=artifacts/fail/report.json MARKDOWN=artifacts/fail/report.md
 
 # 🚧 BLOCKED Scenario — Upstream Model Timeout / Incomplete Evidence (Exit Code 3)
 ./bin/llm-release-gate run \
   --suite examples/basic/suite.yaml \
   --candidate examples/basic/candidate-blocked.yaml \
   --output artifacts/blocked/
-# GATE_STATUS=BLOCKED EVIDENCE=LIMITED COMPARISON=NOT_APPLICABLE EXIT_CODE=3
+# MODE=EVALUATION GATE_STATUS=BLOCKED EVIDENCE=LIMITED COMPARISON=NOT_APPLICABLE EXIT_CODE=3 JSON=artifacts/blocked/report.json MARKDOWN=artifacts/blocked/report.md
 
 # 📉 REGRESSION Scenario — Latency p95 Exceeds Baseline Limit (Exit Code 1)
 ./bin/llm-release-gate run \
@@ -151,7 +157,7 @@ VALID: suite="customer-assistant" version="1.0.0" (sha256:aacc5f5b...) dataset="
   --candidate examples/basic/candidate-regression.yaml \
   --baseline examples/basic/baselines/approved.json \
   --output artifacts/regression/
-# GATE_STATUS=FAIL EVIDENCE=COMPLETE COMPARISON=COMPARABLE EXIT_CODE=1
+# MODE=EVALUATION GATE_STATUS=FAIL EVIDENCE=COMPLETE COMPARISON=COMPARABLE EXIT_CODE=1 JSON=artifacts/regression/report.json MARKDOWN=artifacts/regression/report.md
 ````
 
 ### 4. Compare Existing Reports Offline (Zero Model Calls)
@@ -172,6 +178,23 @@ VALID: suite="customer-assistant" version="1.0.0" (sha256:aacc5f5b...) dataset="
   --input testdata/promptfoo/valid-v3.json \
   --output artifacts/promptfoo-normalized/
 ```
+
+### 6. Bind Model Bundles & Emit Signed DSSE Attestations (Optional)
+
+Verify a `bundle-identity/v1` manifest (`bundle-manifest.json`), bind `candidate.metadata.model_bundle_id`, and emit a cryptographically signed **DSSE v1.0 / in-toto Statement v1** evaluation attestation (`evaluation-evidence/v1`) at evaluation time:
+
+```bash
+./bin/llm-release-gate run \
+  --suite examples/basic/suite.yaml \
+  --candidate examples/basic/candidate.yaml \
+  --bundle-manifest path/to/bundle-manifest.json \
+  --signing-key path/to/evaluator-key.pem \
+  --signing-key-id ci-evaluator-v1 \
+  --attestation-output artifacts/attested/evaluation.dsse.json \
+  --output artifacts/attested/
+```
+
+Supports Ed25519, ECDSA (P-256 / P-384 / P-521), and RSA PEM private keys; keys and manifests are verified pre-flight (`exit 2`) before any model request is issued.
 
 <details>
 <summary>📄 <strong>Click to preview a generated Markdown Release Report (<code>report.md</code>)</strong></summary>
@@ -362,16 +385,16 @@ Demonstrates comparing an upgraded model candidate (`v1.1`) against an approved 
 
 ## 📦 Cross-Platform Distribution & Packaging
 
-Build release-candidate binaries, `.tar.gz`/`.zip` archives, `SHA256SUMS`, and `manifest.json` for all 5 supported target platforms:
+Build release binaries, `.tar.gz`/`.zip` archives, `SHA256SUMS`, and `manifest.json` for all 5 supported target platforms:
 
 ```bash
 make release-artifacts
-shasum -a 256 -c dist/SHA256SUMS
+(cd dist && shasum -a 256 -c SHA256SUMS)
 ```
 
 | Target OS | Architecture | Binary Artifact | Archive Format | Verification Status |
 |---|---|---|---|---|
-| **macOS** | `arm64` (Apple Silicon) | `llm-release-gate_<ver>_darwin_arm64` | `.tar.gz` | Compiled & Runtime-Tested (Local M1 Host) |
+| **macOS** | `arm64` (Apple Silicon) | `llm-release-gate_<ver>_darwin_arm64` | `.tar.gz` | Compiled & Runtime-Tested (`darwin/arm64`) |
 | **macOS** | `amd64` (Intel) | `llm-release-gate_<ver>_darwin_amd64` | `.tar.gz` | Cross-Compiled (`CGO_ENABLED=0`) |
 | **Linux** | `amd64` (`x86_64`) | `llm-release-gate_<ver>_linux_amd64` | `.tar.gz` | Compiled & Runtime-Tested (GitHub Actions Ubuntu) |
 | **Linux** | `arm64` (`aarch64`) | `llm-release-gate_<ver>_linux_arm64` | `.tar.gz` | Cross-Compiled (`CGO_ENABLED=0`) |

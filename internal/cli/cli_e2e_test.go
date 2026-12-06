@@ -3,13 +3,20 @@ package cli
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/devenes/llm-release-gate/internal/evidence"
 	"github.com/devenes/llm-release-gate/internal/grader"
 	"github.com/devenes/llm-release-gate/internal/result"
 )
@@ -497,5 +504,99 @@ func TestCLIHelpAndVersionAndOutputSafety(t *testing.T) {
 	)
 	if conflictCode != result.ExitInvalid {
 		t.Errorf("expected exit code 2 when --output directory path points to an existing regular file, got %d (stderr: %s)", conflictCode, conflictErr)
+	}
+}
+
+func TestE2E_NativeBundleManifestAndDSSEAttestation(t *testing.T) {
+	tmpDir := t.TempDir()
+	repoRoot := filepath.Clean(filepath.Join("..", ".."))
+	exampleSuite := filepath.Join(repoRoot, "examples", "basic", "suite.yaml")
+	exampleCand := filepath.Join(repoRoot, "examples", "basic", "candidate.yaml")
+
+	// Build a valid bundle-manifest.json matching bundle-identity/v1.
+	idDocRaw, err := evidence.CanonicalizeJSON([]byte(`{"files":[{"path":"config.json","role":"model_config","sha256":"sha256:1111111111111111111111111111111111111111111111111111111111111111","size":128}],"schema_version":"bundle-identity/v1"}`))
+	if err != nil {
+		t.Fatalf("canonicalize idDoc: %v", err)
+	}
+	idSum := sha256.Sum256(idDocRaw)
+	bundleID := "sha256:" + hex.EncodeToString(idSum[:])
+
+	manifestSeed := fmt.Sprintf(`{"bundle_id":%q,"file_count":1,"files":[{"path":"config.json","role":"model_config","sha256":"sha256:1111111111111111111111111111111111111111111111111111111111111111","size":128}],"manifest_digest":"","schema_version":"bundle-identity/v1","total_bytes":128}`, bundleID)
+	canonManifest, err := evidence.CanonicalizeJSON([]byte(manifestSeed))
+	if err != nil {
+		t.Fatalf("canonicalize manifest: %v", err)
+	}
+	mSum := sha256.Sum256(canonManifest)
+	manifestDigest := "sha256:" + hex.EncodeToString(mSum[:])
+	validManifest := strings.Replace(manifestSeed, `"manifest_digest":""`, `"manifest_digest":"`+manifestDigest+`"`, 1)
+
+	manifestPath := filepath.Join(tmpDir, "bundle-manifest.json")
+	if err := os.WriteFile(manifestPath, []byte(validManifest), 0o600); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+
+	// 1. Pre-flight rejection of malformed PEM signing key (must exit 2 and write no reports).
+	badKeyPath := filepath.Join(tmpDir, "bad-key.pem")
+	if err := os.WriteFile(badKeyPath, []byte("not-a-valid-pem-key"), 0o600); err != nil {
+		t.Fatalf("write bad key: %v", err)
+	}
+	badOutDir := filepath.Join(tmpDir, "bad-key-out")
+	badCode, _, badErr := runCLIHelper(t, "run",
+		"--suite", exampleSuite,
+		"--candidate", exampleCand,
+		"--bundle-manifest", manifestPath,
+		"--signing-key", badKeyPath,
+		"--output", badOutDir,
+	)
+	if badCode != result.ExitInvalid {
+		t.Fatalf("expected exit 2 for malformed signing key, got %d (stderr: %s)", badCode, badErr)
+	}
+	if _, statErr := os.Stat(filepath.Join(badOutDir, "report.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected pre-flight key failure to avoid writing report.json")
+	}
+
+	// 2. Valid Ed25519 key writes report.json, report.md, and signed evaluation.dsse.json.
+	_, edPriv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("generate ed25519 key: %v", err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(edPriv)
+	if err != nil {
+		t.Fatalf("marshal pkcs8: %v", err)
+	}
+	keyPath := filepath.Join(tmpDir, "eval-key.pem")
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}), 0o600); err != nil {
+		t.Fatalf("write key: %v", err)
+	}
+
+	outDir := filepath.Join(tmpDir, "attested-out")
+	code, _, stderr := runCLIHelper(t, "run",
+		"--suite", exampleSuite,
+		"--candidate", exampleCand,
+		"--bundle-manifest", manifestPath,
+		"--signing-key", keyPath,
+		"--signing-key-id", "ci-eval-key-1",
+		"--output", outDir,
+	)
+	if code != result.ExitPass {
+		t.Fatalf("expected exit 0 for attested run, got %d (stderr: %s)", code, stderr)
+	}
+
+	rep := verifyArtifactsAndAgreement(t, outDir)
+	if rep.Candidate.Metadata[evidence.MetadataKeyModelBundleID] != bundleID {
+		t.Fatalf("expected report candidate.metadata.model_bundle_id=%s, got %q", bundleID, rep.Candidate.Metadata[evidence.MetadataKeyModelBundleID])
+	}
+
+	attPath := filepath.Join(outDir, "evaluation.dsse.json")
+	attBytes, err := os.ReadFile(attPath)
+	if err != nil {
+		t.Fatalf("expected signed attestation at %s: %v", attPath, err)
+	}
+	var env evidence.DSSEEnvelope
+	if err := json.Unmarshal(attBytes, &env); err != nil {
+		t.Fatalf("unmarshal DSSE envelope: %v", err)
+	}
+	if env.PayloadType != evidence.InTotoPayloadType || len(env.Signatures) != 1 || env.Signatures[0].KeyID != "ci-eval-key-1" {
+		t.Fatalf("unexpected DSSE envelope: %+v", env)
 	}
 }

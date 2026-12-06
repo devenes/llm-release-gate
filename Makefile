@@ -5,7 +5,7 @@ GO ?= go
 GOLANGCI_LINT ?= golangci-lint
 GOVULNCHECK ?= $(shell which govulncheck 2>/dev/null || echo $(shell $(GO) env GOPATH)/bin/govulncheck)
 
-VERSION ?= 0.1.0-dev
+VERSION ?= 0.2.0-dev
 BUILD_TYPE ?= development
 GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 BUILD_DATE := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -71,9 +71,9 @@ e2e: build
 
 release-artifacts:
 	chmod +x scripts/package-release.sh
-	VERSION=$${RELEASE_VERSION:-0.1.0-rc.1} BUILD_TYPE=$${RELEASE_BUILD_TYPE:-release-candidate} DIST_DIR=$(DIST_DIR) ./scripts/package-release.sh
+	VERSION=$${RELEASE_VERSION:-0.2.0} BUILD_TYPE=$${RELEASE_BUILD_TYPE:-release} DIST_DIR=$(DIST_DIR) ./scripts/package-release.sh
 
 check: fmt-check vet test-race lint vulncheck build validate-examples e2e
 
 clean:
-	rm -rf $(BUILD_DIR) artifacts/ coverage.out
+	rm -rf $(BUILD_DIR) $(DIST_DIR) artifacts/ coverage.out

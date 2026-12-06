@@ -1,9 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${VERSION:-0.1.0-rc.1}"
-BUILD_TYPE="${BUILD_TYPE:-release-candidate}"
+VERSION="${VERSION:-0.2.0}"
+BUILD_TYPE="${BUILD_TYPE:-release}"
 DIST_DIR="${DIST_DIR:-dist}"
+
+sha256_hash() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$@"
+  else
+    sha256sum "$@"
+  fi
+}
+
+sha256_check() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 -c "$@"
+  else
+    sha256sum -c "$@"
+  fi
+}
 
 GIT_COMMIT="$(git rev-parse HEAD)"
 BUILD_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
@@ -70,9 +86,9 @@ for target in "${TARGETS[@]}"; do
   fi
   rm -rf "${STAGE_DIR}"
 
-  BIN_SHA256="$(shasum -a 256 "${BIN_PATH}" | awk '{print $1}')"
+  BIN_SHA256="$(sha256_hash "${BIN_PATH}" | awk '{print $1}')"
   BIN_SIZE="$(wc -c < "${BIN_PATH}" | tr -d ' ')"
-  ARC_SHA256="$(shasum -a 256 "${ARCHIVE_PATH}" | awk '{print $1}')"
+  ARC_SHA256="$(sha256_hash "${ARCHIVE_PATH}" | awk '{print $1}')"
   ARC_SIZE="$(wc -c < "${ARCHIVE_PATH}" | tr -d ' ')"
 
   ENTRY=$(cat <<EOF
@@ -116,8 +132,8 @@ EOF
 
 (
   cd "${DIST_DIR}"
-  shasum -a 256 llm-release-gate_* manifest.json > SHA256SUMS
-  shasum -a 256 -c SHA256SUMS
+  sha256_hash llm-release-gate_* manifest.json > SHA256SUMS
+  sha256_check SHA256SUMS
 )
 
 echo "==> Release packaging complete in ${DIST_DIR}/"

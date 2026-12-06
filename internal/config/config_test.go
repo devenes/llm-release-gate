@@ -136,4 +136,23 @@ provider:
 	if strings.Contains(redacted, "my-secret-token-value") || strings.Contains(redacted, "sk-1234567890abcdef") {
 		t.Errorf("expected secrets to be redacted, got %q", redacted)
 	}
+
+	missingKeyEnvCand := `
+apiVersion: llm-release-gate/v1
+kind: CandidateConfig
+metadata:
+  name: require-key-missing-env
+provider:
+  type: openai-compatible
+  model: test-model
+  endpoint: https://example.com/v1/chat/completions
+  requireApiKey: true
+`
+	missingKeyEnvPath := filepath.Join(tmpDir, "missing-key-env.yaml")
+	if err := os.WriteFile(missingKeyEnvPath, []byte(missingKeyEnvCand), 0o600); err != nil {
+		t.Fatalf("write failed: %v", err)
+	}
+	if _, err := LoadCandidate(missingKeyEnvPath); err == nil {
+		t.Fatalf("expected requireApiKey: true without apiKeyEnv to fail validation")
+	}
 }

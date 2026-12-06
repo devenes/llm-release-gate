@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Release or RC version string (e.g. 0.1.0-rc.1 or 0.1.0)"
+        description: "Release or RC version string (e.g. 0.2.0)"
         required: true
-        default: "0.1.0-rc.1"
+        default: "0.2.0"
       build_type:
         description: "Build type metadata (release-candidate or release)"
         required: true
-        default: "release-candidate"
+        default: "release"
   push:
     tags:
       - "v*"
@@ -84,7 +84,7 @@ jobs:
         run: |
           VERSION="${{ inputs.release_version || github.ref_name }}"
           VERSION="${VERSION#v}"
-          if [ -z "$VERSION" ]; then VERSION="0.1.0-rc.1"; fi
+          if [ -z "$VERSION" ]; then VERSION="0.2.0"; fi
           BUILD_TYPE="${{ inputs.build_type || 'release' }}"
           GIT_COMMIT="$(git rev-parse HEAD)"
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -123,11 +123,11 @@ jobs:
         run: |
           VERSION="${{ inputs.release_version || github.ref_name }}"
           VERSION="${VERSION#v}"
-          if [ -z "$VERSION" ]; then VERSION="0.1.0-rc.1"; fi
+          if [ -z "$VERSION" ]; then VERSION="0.2.0"; fi
           BUILD_TYPE="${{ inputs.build_type || 'release' }}"
           RELEASE_VERSION="$VERSION" RELEASE_BUILD_TYPE="$BUILD_TYPE" make release-artifacts
 
-      - name: Upload release candidate artifact bundle
+      - name: Upload release artifact bundle
         uses: actions/upload-artifact@v4
         with:
           name: llm-release-gate-dist
