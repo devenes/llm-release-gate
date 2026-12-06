@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/devenes/llm-release-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/devenes/llm-release-gate/actions/workflows/ci.yml)
 [![Release Packaging](https://github.com/devenes/llm-release-gate/actions/workflows/release.yml/badge.svg)](https://github.com/devenes/llm-release-gate/actions/workflows/release.yml)
-[![Go Version](https://img.shields.io/badge/Go-1.27.3-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go Version](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Report Schema](https://img.shields.io/badge/Schema-llm--release--gate.report%2Fv1-6f42c1)](schemas/report.schema.json)
 [![Config API](https://img.shields.io/badge/API-llm--release--gate%2Fv1-0969da)](schemas/suite.schema.json)
 [![Offline CI Ready](https://img.shields.io/badge/CI-Zero--Cloud%20Deterministic-2ea44f)](docs/ci-integration.md)
@@ -87,7 +87,7 @@ flowchart LR
 
 ### 1. Install or Build the CLI
 
-Requires **Go 1.27.3+** (automatically resolved via `GOTOOLCHAIN=auto` from `go.mod`), or download a prebuilt binary from [GitHub Releases](https://github.com/devenes/llm-release-gate/releases):
+Requires **Go 1.27.4+** (automatically resolved via `GOTOOLCHAIN=auto` from `go.mod`), or download a prebuilt binary from [GitHub Releases](https://github.com/devenes/llm-release-gate/releases):
 
 ```bash
 # Install directly with Go
@@ -104,7 +104,7 @@ make build
 llm-release-gate version 0.2.0 (release)
   commit:         <git-sha> (clean)
   buildDate:      2026-12-06T00:00:00Z
-  goVersion:      go1.27.3
+  goVersion:      go1.27.4
   platform:       linux/amd64
   schemaVersion:  llm-release-gate.report/v1
 ```
@@ -408,7 +408,7 @@ make release-artifacts
 make check              # Run fmt-check, go vet, race-enabled tests, golangci-lint, govulncheck, build, and E2E smoke checks
 make test-race          # Run unit, HTTP integration, and E2E suite with Go race detector
 make lint               # Run go vet, gofmt check, and golangci-lint
-make vulncheck          # Run govulncheck static vulnerability analysis (Go 1.27.3)
+make vulncheck          # Run govulncheck static vulnerability analysis (Go 1.27.4)
 make validate-examples  # Validate Example A (examples/basic) and Example B (examples/baseline-regression)
 make release-artifacts  # Build cross-platform binaries, archives, SHA256SUMS, and manifest.json in dist/
 ```
