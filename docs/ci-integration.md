@@ -46,7 +46,7 @@ Live model evaluations that require real API credentials are isolated in [`.gith
 ## 4. Cross-Platform Release Packaging Workflow
 
 Release candidate and tagged release builds are managed via [`.github/workflows/release.yml`](../.github/workflows/release.yml) and [`scripts/package-release.sh`](../scripts/package-release.sh):
-- **Toolchain:** Explicitly selects patched Go `1.27.3` (`CGO_ENABLED=0`).
+- **Toolchain:** Explicitly selects patched Go `1.27.4` (`CGO_ENABLED=0`).
 - **Pre-Packaging Gate:** Executes `gofmt`, `go vet`, `go test -race`, `govulncheck`, and E2E example verification before building release binaries.
 - **Target Matrix:** Cross-compiles `darwin/arm64`, `darwin/amd64`, `linux/amd64`, `linux/arm64`, and `windows/amd64`.
 - **Integrity Artifacts:** Produces `SHA256SUMS` and `manifest.json` (`llm-release-gate.manifest/v1`) recording exact commit SHA, build timestamp, Go version, file sizes, SHA-256 digests, and runtime verification status.

@@ -15,6 +15,9 @@ All notable changes to **LLM Release Gate** are documented in this file.
 - Enforcement of `provider.requireApiKey: true` during `CandidateConfig` validation when `provider.apiKeyEnv` is omitted.
 - Cross-platform `sha256sum` fallback in `scripts/package-release.sh`, `dist/` cleanup in `make clean`, case-insensitive `.json` handling in `ResolveAttestationOutputPath`, and corrected checksum verification command in `README.md`.
 
+### Security
+- Upgraded Go toolchain to `go 1.27.4` in `go.mod` and GitHub Actions workflows, resolving `net/http` standard library advisory `GO-2026-6859` (`govulncheck ./...` reports `0` vulnerabilities).
+
 ## [0.1.0] - 2026-10-30
 
 ### Added
